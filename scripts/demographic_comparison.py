@@ -157,6 +157,67 @@ def compare_country_demographics(country: str, num_personas: int = 1000):
             persona_class,
             ["upper", "upper_middle", "lower_middle", "working", "lower"]
         )
+    
+    # 5. 배우자 고용 상태 비교 (결혼한 사람만, 있는 경우)
+    married_personas = [p for p in personas if p.marital_status in [1, 2] and p.spouse_employment_status is not None]
+    if married_personas:
+        spouse_emp_mapping = {1: "full_time", 2: "part_time", 3: "self_employed", 
+                             4: "retired", 5: "homemaker", 6: "student", 7: "unemployed", 8: "other"}
+        persona_spouse_emp = calculate_persona_distribution(married_personas, "spouse_employment_status", spouse_emp_mapping)
+        wvs_spouse_emp = loader.get_distribution('spouse_employment_status', country)
+        if wvs_spouse_emp:
+            print(f"\n  ℹ️  Spouse employment (n={len(married_personas)} married/cohabiting personas)")
+            print_comparison_table(
+                "SPOUSE EMPLOYMENT STATUS",
+                wvs_spouse_emp,
+                persona_spouse_emp,
+                ["full_time", "part_time", "self_employed", "retired", "homemaker", "student", "unemployed", "other"]
+            )
+    
+    # 6. 배우자 교육 수준 비교 (결혼한 사람만, 있는 경우)
+    married_with_edu = [p for p in personas if p.marital_status in [1, 2] and p.spouse_education_level is not None]
+    if married_with_edu:
+        spouse_edu_mapping = {1: "lower", 2: "middle", 3: "higher"}
+        persona_spouse_edu = calculate_persona_distribution(married_with_edu, "spouse_education_level", spouse_edu_mapping)
+        wvs_spouse_edu = loader.get_distribution('spouse_education_level', country)
+        if wvs_spouse_edu:
+            print(f"\n  ℹ️  Spouse education (n={len(married_with_edu)} married/cohabiting personas)")
+            print_comparison_table(
+                "SPOUSE EDUCATION LEVEL",
+                wvs_spouse_edu,
+                persona_spouse_edu,
+                ["lower", "middle", "higher"]
+            )
+    
+    # 7. 민주적 거버넌스 비교 (있는 경우)
+    personas_with_gov = [p for p in personas if p.democratic_governance is not None]
+    if personas_with_gov:
+        # 1-10 범위를 그룹화
+        gov_dist = defaultdict(int)
+        for p in personas_with_gov:
+            gov_dist[p.democratic_governance] += 1
+        persona_gov = {k: (v / len(personas_with_gov) * 100) for k, v in gov_dist.items()}
+        
+        wvs_gov = loader.get_distribution('democratic_governance', country)
+        if wvs_gov:
+            # WVS 데이터를 동일한 형식으로 변환
+            wvs_gov_converted = {}
+            for key, val in wvs_gov.items():
+                if 'not_democratic_1' in key:
+                    wvs_gov_converted[1] = val
+                elif 'completely_democratic_10' in key:
+                    wvs_gov_converted[10] = val
+                elif 'scale_' in key:
+                    num = int(key.replace('scale_', ''))
+                    wvs_gov_converted[num] = val
+            
+            print(f"\n  ℹ️  Democratic governance rating (n={len(personas_with_gov)} personas)")
+            print_comparison_table(
+                "DEMOCRATIC GOVERNANCE (1=Not democratic, 10=Completely democratic)",
+                wvs_gov_converted,
+                persona_gov,
+                list(range(1, 11))
+            )
 
 
 def compare_all_countries_summary(num_personas: int = 1000):

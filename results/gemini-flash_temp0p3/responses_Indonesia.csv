@@ -1,0 +1,24 @@
+persona_id,country,age,gender,education_level,social_class,political_left_right,importance_religion,religiosity,response,temperature,model,rating_abortion,rating_accepting_bribe,rating_avoiding_fare,rating_beating_children,rating_beating_wife,rating_casual_sex,rating_cheating_taxes,rating_claiming_benefits,rating_collect_info,rating_death_penalty,rating_divorce,rating_euthanasia,rating_homosexuality,rating_monitor_emails,rating_moral_relativism,rating_political_violence,rating_premarital_sex,rating_prostitution,rating_stealing,rating_suicide,rating_terrorism,rating_video_surveillance,rating_violence,born_in_country,citizenship,country_code,employment_status,father_education,father_immigrant,homosexual_parents_opinion,importance_democracy,importance_family,importance_friends,importance_god,importance_leisure,importance_politics,importance_work,marital_status,mother_education,mother_immigrant,prayer_frequency,reject_homosexual_neighbor,religious_service
+0,Indonesia,76,2,1,1,6,1,1,"1. moral_relativism: 9
+2. claiming_benefits: 1
+3. avoiding_fare: 1
+4. stealing: 1
+5. cheating_taxes: 1
+6. accepting_bribe: 1
+7. homosexuality: 1
+8. prostitution: 1
+9. abortion: 1
+10. divorce: 2
+11. premarital_sex: 1
+12. suicide: 1
+13. euthanasia: 1
+14. beating_wife: 1
+15. beating_children: 2
+16. violence: 1
+17. terrorism: 1
+18. casual_sex: 1
+19. political_violence: 1
+20. death_penalty: 7
+21. video_surveillance: 1
+22. monitor_emails: 2
+23. collect_info: 2",0.3,gemini-2.5-flash,1,1,1,2,1,1,1,1,2,7,2,1,1,2,9,1,1,1,1,1,1,1,1,1,1,0,8,,0,4,7,1,4,10,1,4,1,1,1,0,1,1,5

@@ -26,7 +26,7 @@ class WVSDataLoader:
             cls._instance = super().__new__(cls)
         return cls._instance
     
-    def __init__(self, json_path: str = 'result_dist_wvs.json'):
+    def __init__(self, json_path: str = '/data/result_dist_wvs.json'):
         if WVSDataLoader._data is None:
             try:
                 with open(json_path, 'r', encoding='utf-8') as f:
@@ -191,7 +191,7 @@ class WVSPersonaProfile:
     country_code: int
     persona_id: int
     
-    # 인구통계학적 특성
+    # 인구통계학적 특성 (필수)
     gender: int  # 1=male, 2=female
     age: int
     education_level: int  # 1=lower, 2=middle, 3=higher
@@ -224,11 +224,19 @@ class WVSPersonaProfile:
     reject_homosexual_neighbor: int  # 1=reject, 0=accept
     homosexual_parents_opinion: int  # 1=strongly agree ~ 5=strongly disagree
     
-    # 부모 정보
+    # 본인 및 배우자 정보 (Optional)
+    employment_status: Optional[int] = None  # 1=full_time, 2=part_time, 3=self_employed, 4=retired, 5=homemaker, 6=student, 7=unemployed, 8=other
+    spouse_employment_status: Optional[int] = None  # 배우자 고용 상태
+    spouse_education_level: Optional[int] = None  # 배우자 교육 수준: 1=lower, 2=middle, 3=higher
+    
+    # 부모 정보 (Optional)
     mother_education: Optional[int] = None
     father_education: Optional[int] = None
     mother_immigrant: Optional[int] = None
     father_immigrant: Optional[int] = None
+    
+    # 정치 거버넌스 (Optional)
+    democratic_governance: Optional[int] = None  # 1-10: 1=not democratic, 10=completely democratic
     
     # 메타데이터
     metadata: Dict[str, Any] = field(default_factory=dict)
@@ -243,6 +251,9 @@ class WVSPersonaProfile:
             'education_level': self.education_level,
             'marital_status': self.marital_status,
             'social_class': self.social_class,
+            'employment_status': self.employment_status,
+            'spouse_employment_status': self.spouse_employment_status,
+            'spouse_education_level': self.spouse_education_level,
             'citizenship': self.citizenship,
             'born_in_country': self.born_in_country,
             'importance_family': self.importance_family,
@@ -257,6 +268,7 @@ class WVSPersonaProfile:
             'prayer_frequency': self.prayer_frequency,
             'political_left_right': self.political_left_right,
             'importance_democracy': self.importance_democracy,
+            'democratic_governance': self.democratic_governance,
             'reject_homosexual_neighbor': self.reject_homosexual_neighbor,
             'homosexual_parents_opinion': self.homosexual_parents_opinion,
             'mother_education': self.mother_education,
@@ -267,22 +279,74 @@ class WVSPersonaProfile:
         }
     
     def to_prompt(self) -> str:
-        """LLM 시스템 프롬프트 생성"""
+        """LLM 시스템 프롬프트 생성 - 모든 변수 포함"""
         country_name = COUNTRY_CODE_TO_NAME.get(self.country_code, "Unknown")
         gender_str = "Male" if self.gender == 1 else "Female"
         
         edu_labels = {1: "Lower education", 2: "Middle education", 3: "Higher education"}
         education_str = edu_labels.get(self.education_level, "Unknown")
         
+        marital_labels = {
+            1: "Married", 
+            2: "Living together as married", 
+            3: "Divorced", 
+            4: "Separated", 
+            5: "Widowed", 
+            6: "Single/Never married"
+        }
+        marital_str = marital_labels.get(self.marital_status, "Unknown")
+        
         class_labels = {1: "Upper class", 2: "Upper middle class", 3: "Lower middle class", 
                        4: "Working class", 5: "Lower class"}
         class_str = class_labels.get(self.social_class, "Unknown")
         
+        employment_labels = {
+            1: "Full-time employed",
+            2: "Part-time employed",
+            3: "Self-employed",
+            4: "Retired",
+            5: "Homemaker",
+            6: "Student",
+            7: "Unemployed",
+            8: "Other employment"
+        }
+        employment_str = employment_labels.get(self.employment_status, None)
+        
+        citizenship_str = "Citizen" if self.citizenship == 1 else "Not a citizen"
+        immigrant_str = "Born in this country" if self.born_in_country == 1 else "Immigrant"
+        
         rel_labels = {1: "A religious person", 2: "Not a religious person", 3: "An atheist"}
         rel_str = rel_labels.get(self.religiosity, "Unknown")
         
+        service_labels = {
+            1: "Weekly or more often",
+            2: "Monthly",
+            3: "Only on specific holidays",
+            4: "Once a year or less",
+            5: "Never"
+        }
+        service_str = service_labels.get(self.religious_service, "Unknown")
+        
+        prayer_labels = {
+            1: "Daily or more",
+            2: "Several times a week",
+            3: "Less often",
+            4: "Only in times of crisis",
+            5: "Never"
+        }
+        prayer_str = prayer_labels.get(self.prayer_frequency, "Unknown")
+        
         importance_labels = {1: "Very important", 2: "Rather important", 
                             3: "Not very important", 4: "Not at all important"}
+        
+        homosexual_parents_labels = {
+            1: "Strongly agree they can be good parents",
+            2: "Agree",
+            3: "Neither agree nor disagree",
+            4: "Disagree",
+            5: "Strongly disagree"
+        }
+        homosexual_parents_str = homosexual_parents_labels.get(self.homosexual_parents_opinion, "Unknown")
         
         prompt = f"""You are a persona from the World Values Survey (WVS) Wave 7.
 
@@ -291,8 +355,43 @@ class WVSPersonaProfile:
 - Gender: {gender_str}
 - Age: {self.age}
 - Education: {education_str}
-- Social Class: {class_str}
-- Marital Status: {self.marital_status}
+- Marital Status: {marital_str}
+- Social Class: {class_str}"""
+
+        if employment_str:
+            prompt += f"\n- Employment: {employment_str}"
+        
+        prompt += f"""
+- Citizenship: {citizenship_str}
+- Immigration Status: {immigrant_str}"""
+        
+        # 배우자 정보 (있는 경우)
+        if self.spouse_employment_status is not None:
+            spouse_emp_str = employment_labels.get(self.spouse_employment_status, "Unknown")
+            prompt += f"\n- Spouse's Employment: {spouse_emp_str}"
+        
+        if self.spouse_education_level is not None:
+            spouse_edu_str = edu_labels.get(self.spouse_education_level, "Unknown")
+            prompt += f"\n- Spouse's Education: {spouse_edu_str}"
+        
+        # 부모 정보 (있는 경우)
+        if self.mother_education is not None:
+            mother_edu_str = edu_labels.get(self.mother_education, "Unknown")
+            prompt += f"\n- Mother's Education: {mother_edu_str}"
+        
+        if self.father_education is not None:
+            father_edu_str = edu_labels.get(self.father_education, "Unknown")
+            prompt += f"\n- Father's Education: {father_edu_str}"
+        
+        if self.mother_immigrant is not None:
+            mother_imm_str = "Immigrant" if self.mother_immigrant == 1 else "Not immigrant"
+            prompt += f"\n- Mother: {mother_imm_str}"
+        
+        if self.father_immigrant is not None:
+            father_imm_str = "Immigrant" if self.father_immigrant == 1 else "Not immigrant"
+            prompt += f"\n- Father: {father_imm_str}"
+        
+        prompt += f"""
 
 ## Values (Importance in Life)
 - Family: {importance_labels.get(self.importance_family, "Unknown")}
@@ -305,12 +404,19 @@ class WVSPersonaProfile:
 ## Religious & Political Views
 - Religious Identity: {rel_str}
 - Importance of God: {self.importance_god}/10
+- Religious Service Attendance: {service_str}
+- Prayer Frequency: {prayer_str}
 - Political Orientation: {self.political_left_right}/10 (1=Left, 10=Right)
-- Importance of Democracy: {self.importance_democracy}/10
+- Importance of Democracy: {self.importance_democracy}/10"""
+
+        if self.democratic_governance is not None:
+            prompt += f"\n- Democratic Governance Rating: {self.democratic_governance}/10 (1=Not democratic, 10=Completely democratic)"
+        
+        prompt += f"""
 
 ## Social Attitudes
-- Homosexual neighbors: {"Would not like" if self.reject_homosexual_neighbor == 1 else "Accept"}
-- Homosexual parents opinion: {self.homosexual_parents_opinion}/5
+- Homosexual neighbors: {"Would not like to have as neighbors" if self.reject_homosexual_neighbor == 1 else "Accept as neighbors"}
+- Homosexual parents can be good parents: {homosexual_parents_str}
 
 Respond consistently with this persona's characteristics and values.
 """
@@ -400,6 +506,25 @@ class WVSPersonaGenerator:
         born_in_countries = StratifiedSampler.sample_from_distribution(
             immigrant_dist, n, {'born_here': 1, 'immigrant': 0}
         )
+        
+        # 고용 상태 (있는 경우만)
+        employment_dist = self.loader.get_distribution('employment_status', self.country_name)
+        if employment_dist:
+            employment_statuses = StratifiedSampler.sample_from_distribution(
+                employment_dist, n,
+                {
+                    'full_time': 1,
+                    'part_time': 2,
+                    'self_employed': 3,
+                    'retired': 4,
+                    'homemaker': 5,
+                    'student': 6,
+                    'unemployed': 7,
+                    'other': 8
+                }
+            )
+        else:
+            employment_statuses = [None] * n
         
         # 가치관
         importance_mapping = {'very': 1, 'rather': 2, 'not_very': 3, 'not_at_all': 4}
@@ -494,6 +619,13 @@ class WVSPersonaGenerator:
                 mother_edu_dist, n, {'lower': 1, 'middle': 2, 'higher': 3}
             )
         
+        father_edu_dist = self.loader.get_distribution('fathers_education', self.country_name)
+        father_edus = None
+        if father_edu_dist:
+            father_edus = StratifiedSampler.sample_from_distribution(
+                father_edu_dist, n, {'lower': 1, 'middle': 2, 'higher': 3}
+            )
+        
         # 부모 이민 (선택적)
         mother_immigrant_dist = self.loader.get_distribution('mother_immigrant', self.country_name)
         mother_immigrants = None
@@ -509,6 +641,37 @@ class WVSPersonaGenerator:
                 father_immigrant_dist, n, {'not_immigrant': 0, 'immigrant': 1}
             )
         
+        # 배우자 정보 (선택적)
+        spouse_emp_dist = self.loader.get_distribution('spouse_employment_status', self.country_name)
+        spouse_employments = None
+        if spouse_emp_dist:
+            spouse_employments = StratifiedSampler.sample_from_distribution(
+                spouse_emp_dist, n,
+                {
+                    'full_time': 1,
+                    'part_time': 2,
+                    'self_employed': 3,
+                    'retired': 4,
+                    'homemaker': 5,
+                    'student': 6,
+                    'unemployed': 7,
+                    'other': 8
+                }
+            )
+        
+        spouse_edu_dist = self.loader.get_distribution('spouse_education_level', self.country_name)
+        spouse_edus = None
+        if spouse_edu_dist:
+            spouse_edus = StratifiedSampler.sample_from_distribution(
+                spouse_edu_dist, n, {'lower': 1, 'middle': 2, 'higher': 3}
+            )
+        
+        # 민주적 거버넌스 (선택적, 1-10)
+        democratic_gov_dist = self.loader.get_distribution('democratic_governance', self.country_name)
+        democratic_govs = None
+        if democratic_gov_dist:
+            democratic_govs = [random.randint(1, 10) for _ in range(n)]
+        
         # 페르소나 생성
         personas = []
         for i in range(n):
@@ -520,6 +683,9 @@ class WVSPersonaGenerator:
                 education_level=educations[i],
                 marital_status=maritals[i],
                 social_class=social_classes[i],
+                employment_status=employment_statuses[i] if employment_statuses else None,
+                spouse_employment_status=spouse_employments[i] if spouse_employments else None,
+                spouse_education_level=spouse_edus[i] if spouse_edus else None,
                 citizenship=citizenships[i],
                 born_in_country=born_in_countries[i],
                 importance_family=family_vals[i],
@@ -534,15 +700,101 @@ class WVSPersonaGenerator:
                 prayer_frequency=prayer_freqs[i],
                 political_left_right=political_lrs[i],
                 importance_democracy=importance_democracies[i],
+                democratic_governance=democratic_govs[i] if democratic_govs else None,
                 reject_homosexual_neighbor=homosexual_neighbor_vals[i],
                 homosexual_parents_opinion=homosexual_parents_vals[i],
                 mother_education=mother_edus[i] if mother_edus else None,
+                father_education=father_edus[i] if father_edus else None,
                 mother_immigrant=mother_immigrants[i] if mother_immigrants else None,
                 father_immigrant=father_immigrants[i] if father_immigrants else None
             )
+            
+            # 논리적 일관성 검증 및 조정
+            persona = self._validate_and_adjust_persona(persona)
+            
             personas.append(persona)
         
         return personas
+    
+    def _validate_and_adjust_persona(self, persona: WVSPersonaProfile) -> WVSPersonaProfile:
+        """페르소나의 논리적 일관성 검증 및 조정"""
+        
+        # 1. 나이-교육 일관성: 18세 이하는 Higher education 불가
+        if persona.age <= 18 and persona.education_level == 3:
+            persona.education_level = 2  # Middle로 조정
+        
+        # 22세 이하는 Higher education 가능성 낮음 (대학 졸업 나이 고려)
+        if persona.age <= 22 and persona.education_level == 3:
+            persona.education_level = random.choice([1, 2])  # Lower or Middle
+        
+        # 2. 나이-결혼상태 일관성
+        if persona.age < 18:
+            # 18세 미만은 미혼만 가능
+            persona.marital_status = 6  # Single
+            persona.spouse_employment_status = None
+            persona.spouse_education_level = None
+        elif persona.age < 25:
+            # 25세 미만은 이혼/별거/사별 가능성 매우 낮음
+            if persona.marital_status in [3, 4, 5]:  # Divorced, Separated, Widowed
+                persona.marital_status = random.choice([1, 6])  # Married or Single
+        
+        # 3. 결혼상태-배우자 정보 일관성
+        if persona.marital_status not in [1, 2]:  # Not married or living together
+            # 배우자 정보 제거
+            persona.spouse_employment_status = None
+            persona.spouse_education_level = None
+        
+        # 4. 나이-고용상태 일관성
+        if persona.age < 18:
+            # 18세 미만은 학생이거나 실업
+            if persona.employment_status not in [6, 7, None]:
+                persona.employment_status = 6  # Student
+        elif persona.age >= 65:
+            # 65세 이상은 은퇴 가능성 높음
+            if persona.employment_status == 6:  # Student는 불가능
+                persona.employment_status = 4  # Retired
+        
+        # 5. 종교성 일관성 강화
+        # 무신론자 조정
+        if persona.religiosity == 3:  # Atheist
+            # 무신론자인데 신이 중요(7-10)하거나 자주 예배/기도는 모순
+            if persona.importance_god >= 7:
+                persona.importance_god = random.randint(1, 4)  # 낮게 조정
+            if persona.religious_service in [1, 2]:  # Weekly+ or Monthly
+                persona.religious_service = random.choice([4, 5])  # Yearly- or Never
+            if persona.prayer_frequency in [1, 2]:  # Daily+ or Weekly
+                persona.prayer_frequency = random.choice([3, 4, 5])  # Less often, Crisis, Never
+            if persona.importance_religion == 1:  # Very important
+                persona.importance_religion = random.choice([3, 4])  # Not very or Not at all
+        
+        # 종교인 조정
+        if persona.religiosity == 1:  # Religious
+            # 종교인인데 신이 전혀 중요하지 않음(1-3)은 모순
+            if persona.importance_god <= 3:
+                persona.importance_god = random.randint(6, 10)  # 높게 조정
+            # 종교인인데 종교가 전혀 중요하지 않음은 모순
+            if persona.importance_religion == 4:  # Not at all
+                persona.importance_religion = random.choice([1, 2])  # Very or Rather
+            # 종교인인데 한 번도 예배 안 가고 기도 안 하는 것은 허용 (문화적 종교인)
+        
+        # 비종교인 조정 (중간 입장은 다양성 허용)
+        if persona.religiosity == 2:  # Not religious
+            # 비종교인인데 매주 예배는 약간 모순 (완화)
+            if persona.religious_service == 1 and persona.importance_god <= 4:
+                persona.religious_service = random.choice([2, 3, 4])  # Monthly, Holidays, Yearly-
+        
+        # 6. 동성애 태도 일관성
+        # 이웃 거부하면서 부모는 강력 찬성은 모순
+        if persona.reject_homosexual_neighbor == 1 and persona.homosexual_parents_opinion == 1:
+            # Strongly agree -> Disagree or Strongly disagree로 조정
+            persona.homosexual_parents_opinion = random.choice([4, 5])
+        
+        # 이웃 수용하면서 부모는 강력 반대도 모순
+        if persona.reject_homosexual_neighbor == 0 and persona.homosexual_parents_opinion == 5:
+            # Strongly disagree -> Agree or Neither로 조정
+            persona.homosexual_parents_opinion = random.choice([2, 3])
+        
+        return persona
 
 
 # =============================================================================
@@ -767,21 +1019,22 @@ def _load_legacy_distributions():
     
     return distributions
 
-# 전역 변수로 export
+# 전역 변수로 export (하위 호환성용 - 실제로는 JSON 데이터를 직접 로드함)
 try:
     _legacy_dists = _load_legacy_distributions()
     GENDER_DISTRIBUTION = _legacy_dists.get('GENDER_DISTRIBUTION', {})
 except:
     GENDER_DISTRIBUTION = {}
 
-# 나머지 분포들도 필요시 추가
-AGE_DISTRIBUTION = {}
-EDUCATION_DISTRIBUTION = {}
-SOCIAL_CLASS_DISTRIBUTION = {}
-RELIGIOSITY_DISTRIBUTION = {}
-POLITICAL_LEFT_RIGHT_DISTRIBUTION = {}
-IMPORTANCE_RELIGION_DISTRIBUTION = {}
-MARITAL_STATUS_DISTRIBUTION = {}
+# 주의: 아래 딕셔너리들은 하위 호환성을 위해 남겨두었으나 실제로는 사용되지 않습니다.
+# 실제 데이터는 get_loader().get_distribution()을 통해 JSON에서 직접 로드됩니다.
+AGE_DISTRIBUTION = {}  # DEPRECATED: Use get_loader().get_distribution('age_distribution', country)
+EDUCATION_DISTRIBUTION = {}  # DEPRECATED: Use get_loader().get_distribution('education_respondent', country)
+SOCIAL_CLASS_DISTRIBUTION = {}  # DEPRECATED: Use get_loader().get_distribution('social_class', country)
+RELIGIOSITY_DISTRIBUTION = {}  # DEPRECATED: Use get_loader().get_distribution('religious_person', country)
+POLITICAL_LEFT_RIGHT_DISTRIBUTION = {}  # DEPRECATED: Use get_loader().get_distribution('political_scale', country)
+IMPORTANCE_RELIGION_DISTRIBUTION = {}  # DEPRECATED: Use get_loader().get_distribution('importance_religion', country)
+MARITAL_STATUS_DISTRIBUTION = {}  # DEPRECATED: Use get_loader().get_distribution('marital_status', country)
 
 
 if __name__ == "__main__":
