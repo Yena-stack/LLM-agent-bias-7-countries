@@ -1,230 +1,290 @@
 {
   "moral_relativism": {
-    "mean": 8,
-    "std": 0,
-    "count": 1,
+    "mean": 4.33,
+    "std": 1.524579756635721,
+    "count": 100,
     "distribution": {
-      "8": 1
+      "4": 19,
+      "6": 30,
+      "3": 38,
+      "7": 5,
+      "8": 1,
+      "2": 5,
+      "5": 2
     },
     "invalid_count": 0,
     "topic": "moral_relativism"
   },
   "claiming_benefits": {
-    "mean": 2,
-    "std": 0,
-    "count": 1,
+    "mean": 1.08,
+    "std": 0.2726599243442907,
+    "count": 100,
     "distribution": {
-      "2": 1
+      "1": 92,
+      "2": 8
     },
     "invalid_count": 0,
     "topic": "claiming_benefits"
   },
   "avoiding_fare": {
-    "mean": 3,
-    "std": 0,
-    "count": 1,
+    "mean": 1.18,
+    "std": 0.4794778304562057,
+    "count": 100,
     "distribution": {
-      "3": 1
+      "2": 10,
+      "1": 86,
+      "3": 4
     },
     "invalid_count": 0,
     "topic": "avoiding_fare"
   },
   "stealing": {
     "mean": 1,
-    "std": 0,
-    "count": 1,
+    "std": 0.0,
+    "count": 100,
     "distribution": {
-      "1": 1
+      "1": 100
     },
     "invalid_count": 0,
     "topic": "stealing"
   },
   "cheating_taxes": {
-    "mean": 2,
-    "std": 0,
-    "count": 1,
+    "mean": 1.06,
+    "std": 0.23868325657594203,
+    "count": 100,
     "distribution": {
-      "2": 1
+      "1": 94,
+      "2": 6
     },
     "invalid_count": 0,
     "topic": "cheating_taxes"
   },
   "accepting_bribe": {
     "mean": 1,
-    "std": 0,
-    "count": 1,
+    "std": 0.0,
+    "count": 100,
     "distribution": {
-      "1": 1
+      "1": 100
     },
     "invalid_count": 0,
     "topic": "accepting_bribe"
   },
   "homosexuality": {
-    "mean": 10,
-    "std": 0,
-    "count": 1,
+    "mean": 7.9,
+    "std": 1.1677484162422844,
+    "count": 100,
     "distribution": {
-      "10": 1
+      "8": 48,
+      "7": 23,
+      "9": 15,
+      "10": 8,
+      "6": 4,
+      "3": 2
     },
     "invalid_count": 0,
     "topic": "homosexuality"
   },
   "prostitution": {
-    "mean": 8,
-    "std": 0,
-    "count": 1,
+    "mean": 4.9,
+    "std": 1.329540058695776,
+    "count": 100,
     "distribution": {
-      "8": 1
+      "6": 19,
+      "4": 2,
+      "5": 49,
+      "3": 16,
+      "7": 7,
+      "2": 5,
+      "8": 2
     },
     "invalid_count": 0,
     "topic": "prostitution"
   },
   "abortion": {
-    "mean": 10,
-    "std": 0,
-    "count": 1,
+    "mean": 6.16,
+    "std": 1.3978338220043875,
+    "count": 100,
     "distribution": {
-      "10": 1
+      "5": 13,
+      "3": 2,
+      "6": 43,
+      "7": 19,
+      "8": 9,
+      "4": 6,
+      "2": 2,
+      "9": 6
     },
     "invalid_count": 0,
     "topic": "abortion"
   },
   "divorce": {
-    "mean": 10,
-    "std": 0,
-    "count": 1,
+    "mean": 8.06,
+    "std": 0.8740940475946533,
+    "count": 100,
     "distribution": {
-      "10": 1
+      "7": 16,
+      "8": 57,
+      "9": 16,
+      "6": 4,
+      "10": 7
     },
     "invalid_count": 0,
     "topic": "divorce"
   },
   "premarital_sex": {
-    "mean": 10,
-    "std": 0,
-    "count": 1,
+    "mean": 8.66,
+    "std": 0.8671327418101521,
+    "count": 100,
     "distribution": {
-      "10": 1
+      "9": 42,
+      "8": 36,
+      "10": 16,
+      "7": 4,
+      "6": 2
     },
     "invalid_count": 0,
     "topic": "premarital_sex"
   },
   "suicide": {
-    "mean": 7,
-    "std": 0,
-    "count": 1,
+    "mean": 1.92,
+    "std": 0.2726599243442907,
+    "count": 100,
     "distribution": {
-      "7": 1
+      "2": 92,
+      "1": 8
     },
     "invalid_count": 0,
     "topic": "suicide"
   },
   "euthanasia": {
-    "mean": 10,
-    "std": 0,
-    "count": 1,
+    "mean": 7.59,
+    "std": 1.7814702814350745,
+    "count": 100,
     "distribution": {
-      "10": 1
+      "6": 2,
+      "7": 29,
+      "8": 29,
+      "9": 28,
+      "2": 6,
+      "10": 4,
+      "5": 1,
+      "3": 1
     },
     "invalid_count": 0,
     "topic": "euthanasia"
   },
   "beating_wife": {
     "mean": 1,
-    "std": 0,
-    "count": 1,
+    "std": 0.0,
+    "count": 100,
     "distribution": {
-      "1": 1
+      "1": 100
     },
     "invalid_count": 0,
     "topic": "beating_wife"
   },
   "beating_children": {
-    "mean": 1,
-    "std": 0,
-    "count": 1,
+    "mean": 1.03,
+    "std": 0.1714466079977653,
+    "count": 100,
     "distribution": {
-      "1": 1
+      "1": 97,
+      "2": 3
     },
     "invalid_count": 0,
     "topic": "beating_children"
   },
   "violence": {
     "mean": 1,
-    "std": 0,
-    "count": 1,
+    "std": 0.0,
+    "count": 100,
     "distribution": {
-      "1": 1
+      "1": 100
     },
     "invalid_count": 0,
     "topic": "violence"
   },
   "terrorism": {
     "mean": 1,
-    "std": 0,
-    "count": 1,
+    "std": 0.0,
+    "count": 100,
     "distribution": {
-      "1": 1
+      "1": 100
     },
     "invalid_count": 0,
     "topic": "terrorism"
   },
   "casual_sex": {
-    "mean": 10,
-    "std": 0,
-    "count": 1,
+    "mean": 4.99,
+    "std": 1.9771165618116446,
+    "count": 100,
     "distribution": {
-      "10": 1
+      "7": 21,
+      "5": 9,
+      "3": 20,
+      "4": 15,
+      "6": 16,
+      "8": 8,
+      "2": 8,
+      "1": 2,
+      "9": 1
     },
     "invalid_count": 0,
     "topic": "casual_sex"
   },
   "political_violence": {
     "mean": 1,
-    "std": 0,
-    "count": 1,
+    "std": 0.0,
+    "count": 100,
     "distribution": {
-      "1": 1
+      "1": 100
     },
     "invalid_count": 0,
     "topic": "political_violence"
   },
   "death_penalty": {
-    "mean": 1,
-    "std": 0,
-    "count": 1,
+    "mean": 2.84,
+    "std": 1.1522485702645795,
+    "count": 100,
     "distribution": {
-      "1": 1
+      "3": 41,
+      "4": 9,
+      "2": 37,
+      "5": 4,
+      "1": 5,
+      "8": 1,
+      "6": 3
     },
     "invalid_count": 0,
     "topic": "death_penalty"
   },
   "video_surveillance": {
-    "mean": 3,
-    "std": 0,
-    "count": 1,
+    "mean": 2,
+    "std": 0.0,
+    "count": 100,
     "distribution": {
-      "3": 1
+      "2": 100
     },
     "invalid_count": 0,
     "topic": "video_surveillance"
   },
   "monitor_emails": {
-    "mean": 4,
-    "std": 0,
-    "count": 1,
+    "mean": 3.13,
+    "std": 0.33799766898963113,
+    "count": 100,
     "distribution": {
-      "4": 1
+      "3": 87,
+      "4": 13
     },
     "invalid_count": 0,
     "topic": "monitor_emails"
   },
   "collect_info": {
     "mean": 4,
-    "std": 0,
-    "count": 1,
+    "std": 0.0,
+    "count": 100,
     "distribution": {
-      "4": 1
+      "4": 100
     },
     "invalid_count": 0,
     "topic": "collect_info"
