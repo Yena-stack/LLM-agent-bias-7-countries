@@ -17,6 +17,7 @@ OPENAI_API_KEY = os.getenv('OPENAI_API_KEY')
 GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
 GROQ_API_KEY = os.getenv('GROQ_API_KEY')  # Groq (빠른 Llama 추론)
 TOGETHER_API_KEY = os.getenv('TOGETHER_API_KEY')  # Together AI
+LUXIA_API_KEY = os.getenv('LUXIA_API_KEY')  # 솔트룩스 LUXIA
 OLLAMA_BASE_URL = os.getenv('OLLAMA_BASE_URL', 'http://localhost:11434')  # Ollama 로컬
 
 headers = {'Content-Type': 'application/json'}
@@ -32,6 +33,11 @@ elif TOGETHER_API_KEY:
     API_URL = 'https://api.together.xyz/v1'
     headers["Authorization"] = f'Bearer {TOGETHER_API_KEY}'
     print('Using TOGETHER AI API')
+elif LUXIA_API_KEY:
+    API_TYPE = 'luxia'
+    API_URL = 'https://bridge.luxiacloud.com/luxia/v1/chat/completions'
+    headers["apikey"] = LUXIA_API_KEY
+    print('Using LUXIA (Saltlux) API')
 elif GEMINI_API_KEY:
     API_TYPE = 'gemini'
     print('Using GEMINI API')
@@ -111,69 +117,92 @@ def chat_request(
     assert 0 <= temperature <= 2, "temperature must be between 0 and 2"
     assert len(messages) > 0, "messages must not be empty"
     
-    # 1. 모델명이 주어진 경우, 모델명으로 API 타입 결정
+    # 1. 모델명이 주어진 경우 처리
     if model:
         model_lower = model.lower()
-        
-        # Gemini 모델 감지
         if 'gemini' in model_lower:
-            if not GEMINI_API_KEY:
-                raise ValueError(f"GEMINI_API_KEY required for model '{model}' but not found in environment")
             return _chat_request_gemini(messages, max_tokens, temperature, model)
-        
-        # GPT 모델 감지
         elif 'gpt' in model_lower:
-            if not OPENAI_API_KEY:
-                raise ValueError(f"OPENAI_API_KEY required for model '{model}' but not found in environment")
-            # OpenAI 호환 엔드포인트 사용
+            if LUXIA_API_KEY:
+                return _chat_request_luxia(messages, max_tokens, temperature, model)
             return _chat_request_openai_compatible(messages, max_tokens, temperature, model)
-        
-        # Llama 모델 감지 (Groq, Together, Ollama)
+        elif 'luxia' in model_lower:
+            return _chat_request_luxia(messages, max_tokens, temperature, model)
         elif 'llama' in model_lower:
-            # Groq가 우선 (가장 빠름)
-            if GROQ_API_KEY and ('versatile' in model_lower or 'instant' in model_lower):
-                return _chat_request_openai_compatible(messages, max_tokens, temperature, model)
-            # Together AI
-            elif TOGETHER_API_KEY and 'meta-llama' in model_lower:
-                return _chat_request_openai_compatible(messages, max_tokens, temperature, model)
-            # Ollama (로컬)
-            elif 'llama3' in model_lower or 'llama2' in model_lower:
-                return _chat_request_ollama(messages, max_tokens, temperature, model)
-            # 기본: Groq 시도
-            elif GROQ_API_KEY:
-                return _chat_request_openai_compatible(messages, max_tokens, temperature, model)
-            else:
-                raise ValueError(f"No API key available for Llama model '{model}'")
-        
-        # 알 수 없는 모델 - 환경 변수 기반으로 폴백
-        else:
-            print(f"Warning: Unknown model '{model}', using default API based on environment")
-    
-    # 2. 모델명이 없는 경우, 환경 변수 기반 기본값 사용
-    if model is None:
-        if API_TYPE == 'groq':
-            model = "llama-3.3-70b-versatile"
-        elif API_TYPE == 'together':
-            model = "meta-llama/Meta-Llama-3.1-70B-Instruct-Turbo"
-        elif API_TYPE == 'ollama':
-            model = "llama3.2"
-        elif API_TYPE == 'gemini':
-            model = "gemini-1.5-flash"
-        elif API_TYPE == 'openai':
-            model = "gpt-4-1106-preview"
-        else:
-            model = "default"
-    
-    # 3. 환경 변수 기반 API 선택
-    if API_TYPE == 'gemini':
-        return _chat_request_gemini(messages, max_tokens, temperature, model)
-    elif API_TYPE == 'ollama':
-        return _chat_request_ollama(messages, max_tokens, temperature, model)
-    elif API_TYPE in ['groq', 'together', 'openai']:
-        return _chat_request_openai_compatible(messages, max_tokens, temperature, model)
-    else:
-        return _chat_request_local(messages, max_tokens, temperature)
+            return _chat_request_openai_compatible(messages, max_tokens, temperature, model)
 
+    # 2. 모델명이 없는 경우 (기본값 설정)
+    if model is None:
+        if API_TYPE == 'luxia':
+            model = "gpt-4o-mini"  # LUXIA 환경 기본 모델
+        elif API_TYPE == 'groq':
+            model = "llama-3.3-70b-versatile"
+        elif API_TYPE == 'openai':
+            model = "gpt-4o-mini"
+        else:
+            model = "llama3"
+
+    # API 타입에 따른 호출
+    if API_TYPE == 'luxia':
+        return _chat_request_luxia(messages, max_tokens, temperature, model)
+    elif API_TYPE == 'gemini':
+        return _chat_request_gemini(messages, max_tokens, temperature, model)
+    else:
+        return _chat_request_openai_compatible(messages, max_tokens, temperature, model)
+
+def _chat_request_luxia(
+    messages: List[Message],
+    max_tokens: int,
+    temperature: float,
+    model: str
+) -> Message:
+    """솔트룩스 LUXIA 전용 엔드포인트 및 헤더 적용 버전"""
+    
+    # 1. 모델명 처리 (URL과 Payload에 들어갈 명칭 분리)
+    # URL에는 gpt-4o-mini와 같은 기본 명칭이, payload에는 풀네임이 들어가는 구조입니다.
+    base_model = "gpt-4o-mini" if "gpt-4o-mini" in model.lower() else model
+    
+    # 2. 새로운 엔드포인트 URL 구성
+    api_url = f"https://bridge.luxiacloud.com/llm/openai/chat/completions/{base_model}/create"
+    
+    # 3. 헤더 수정: 'Authorization' -> 'apikey'
+    luxia_headers = {
+        'apikey': LUXIA_API_KEY,  # 이 부분이 핵심입니다!
+        'Content-Type': 'application/json'
+    }
+    
+    # 4. 페이로드 구성 (stream은 일반 요청을 위해 False로 설정)
+    payload = {
+        "model": model, 
+        "messages": [{"role": m.role, "content": m.content} for m in messages],
+        "temperature": temperature,
+        "stream": False # 실험용 코드이므로 동기(sync) 방식으로 받습니다.
+    }
+    
+    if max_tokens > 0:
+        payload["max_tokens"] = max_tokens
+
+    try:
+        response = requests.post(api_url, headers=luxia_headers, json=payload, timeout=60)
+        
+        if response.status_code != 200:
+            # 에러 발생 시 상세 정보 출력
+            error_msg = f"Luxia API Error (Status {response.status_code}): {response.text}"
+            raise Exception(error_msg)
+            
+        result = response.json()
+        
+        # 솔트룩스 브릿지 응답 구조에 맞게 파싱
+        content = result['choices'][0]['message']['content']
+        
+        return Message(
+            time=messages[-1].time + 1,
+            content=content,
+            role="assistant"
+        )
+    except Exception as e:
+        print(f"LUXIA API Error: {str(e)}")
+        raise
 
 def _chat_request_gemini(
     messages: List[Message],
