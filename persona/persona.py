@@ -60,12 +60,17 @@ class WVSDataLoader:
         return list(self.data['importance_family'].keys())
     
     def get_distribution(self, category: str, country: str) -> Optional[Dict[str, float]]:
-        """특정 카테고리의 국가별 분포 반환"""
+        """특정 카테고리의 국가별 분포 반환 (공백/언더스코어 형식 모두 허용)"""
         if category not in self.data:
             return None
-        if country not in self.data[category]:
-            return None
-        return self.data[category][country].copy()
+        section = self.data[category]
+        if country in section:
+            return section[country].copy()
+        # 공백 → 언더스코어 변환 후 재시도 (일부 변수의 JSON 키 형식 차이 대응)
+        country_underscore = country.replace(' ', '_')
+        if country_underscore in section:
+            return section[country_underscore].copy()
+        return None
 
 
 # 전역 데이터 로더 인스턴스
@@ -144,7 +149,60 @@ class StratifiedSampler:
         
         random.shuffle(samples)
         return samples
-    
+
+    @staticmethod
+    def sample_scale_1_10(distribution: Dict[str, float], n: int) -> List[int]:
+        """scale_1~scale_10 형식의 분포에서 층화 샘플링 (1-10 척도 공통).
+
+        JSON 키가 'scale_1', 'left_1', 'right_10', 'not_important_1',
+        'absolutely_important_10' 등 다양한 형식이어도 끝의 숫자를 추출해 사용.
+        데이터 없으면 균등 분포 폴백.
+        """
+        if not distribution:
+            # 폴백: 균등 분포
+            base = [i for i in range(1, 11) for _ in range(n // 10)]
+            remainder = [random.randint(1, 10) for _ in range(n % 10)]
+            result = base + remainder
+            random.shuffle(result)
+            return result
+
+        # 키에서 숫자 추출: 끝에 붙은 _N 패턴
+        scale_probs: Dict[int, float] = {}
+        for key, pct in distribution.items():
+            if key in ('n', 'no_answer', 'no answer'):
+                continue
+            # 언더스코어 뒤 숫자 추출
+            parts = key.rsplit('_', 1)
+            if len(parts) == 2 and parts[1].isdigit():
+                scale_val = int(parts[1])
+                if 1 <= scale_val <= 10:
+                    scale_probs[scale_val] = scale_probs.get(scale_val, 0) + pct
+
+        if not scale_probs:
+            return [random.randint(1, 10) for _ in range(n)]
+
+        total = sum(scale_probs.values())
+        normalized = {k: v / total for k, v in scale_probs.items()}
+
+        # 비례 할당 (마지막 구간에 나머지 배정)
+        sorted_vals = sorted(normalized.keys())
+        counts: Dict[int, int] = {}
+        remaining = n
+        for i, val in enumerate(sorted_vals):
+            if i == len(sorted_vals) - 1:
+                counts[val] = remaining
+            else:
+                cnt = round(normalized[val] * n)
+                counts[val] = cnt
+                remaining -= cnt
+
+        samples = []
+        for val, cnt in counts.items():
+            samples.extend([val] * cnt)
+
+        random.shuffle(samples)
+        return samples
+
     @staticmethod
     def sample_age_from_distribution(age_dist: Dict[str, float], n: int) -> List[int]:
         """나이 분포에서 샘플링"""
@@ -554,13 +612,9 @@ class WVSPersonaGenerator:
             {'religious': 1, 'not_religious': 2, 'atheist': 3, 'convinced_atheist': 3}
         )
         
-        # 신의 중요성 (1-10)
+        # 신의 중요성 (1-10) — WVS 실제 분포 사용
         god_dist = self.loader.get_distribution('importance_of_god', self.country_name)
-        if god_dist:
-            # 평균값 기반 샘플링 (간단화)
-            importance_gods = [random.randint(1, 10) for _ in range(n)]
-        else:
-            importance_gods = [5] * n
+        importance_gods = StratifiedSampler.sample_scale_1_10(god_dist, n)
         
         # 종교 활동
         service_dist = self.loader.get_distribution('religious_service_attendance', self.country_name)
@@ -584,20 +638,13 @@ class WVSPersonaGenerator:
         else:
             prayer_freqs = [3] * n
         
-        # 정치 성향
+        # 정치 성향 (1-10) — WVS 실제 분포 사용 (일부 국가 데이터 없으면 균등 폴백)
         political_dist = self.loader.get_distribution('political_scale', self.country_name)
-        if political_dist:
-            # 분포 기반 샘플링 (1-10)
-            political_lrs = [random.randint(1, 10) for _ in range(n)]
-        else:
-            political_lrs = [5] * n
-        
-        # 민주주의 중요성
+        political_lrs = StratifiedSampler.sample_scale_1_10(political_dist, n)
+
+        # 민주주의 중요성 (1-10) — WVS 실제 분포 사용
         democracy_dist = self.loader.get_distribution('importance_of_democracy', self.country_name)
-        if democracy_dist:
-            importance_democracies = [random.randint(1, 10) for _ in range(n)]
-        else:
-            importance_democracies = [8] * n
+        importance_democracies = StratifiedSampler.sample_scale_1_10(democracy_dist, n)
         
         # 동성애 이웃 거부
         homosexual_neighbor_vals = StratifiedSampler.sample_from_distribution(

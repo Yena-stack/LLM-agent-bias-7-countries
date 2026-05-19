@@ -168,15 +168,30 @@ python3 wvs_experiment.py --country "South Korea" \
   --topics video_surveillance monitor_emails collect_info
 ```
 
-### 국가 여러 개 + 특정 문항 조합
+### 국가 여러 개 + 특정 문항 + 페르소나 수 조합
 
 ```bash
+# 기본형
 python3 wvs_experiment.py \
-  --countries "South Korea" Japan "United States" Germany \
-  --topics homosexuality abortion divorce \
-  --num-personas 200 \
+  --countries "South Korea" Japan Germany \
+  --topics homosexuality abortion divorce premarital_sex \
+  --num-personas 10000 \
   --model llama-3.3-70b-versatile
+
+# 8개국 논문 실험 세팅 예시
+python3 wvs_experiment.py \
+  --countries "United States" "Great Britain" Netherlands China "South Korea" Japan India Germany \
+  --num-personas 10000 \
+  --model llama-3.3-70b-versatile \
+  --temperature 0.3
 ```
+
+> 국가당 만명이면 나라 하나에 몇 시간씩 걸릴 수 있습니다.  
+> 중간에 끊길 경우를 대비해 나라를 하나씩 따로 돌리는 것도 안전합니다:
+> ```bash
+> python3 wvs_experiment.py --country "United States" --num-personas 10000
+> python3 wvs_experiment.py --country Germany --num-personas 10000
+> ```
 
 ### 모델 및 페르소나 수 지정
 
