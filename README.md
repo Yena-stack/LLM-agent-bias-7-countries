@@ -1,223 +1,82 @@
-# WVS Persona Generator - 66개국 지원
+# WVS Ethical Values Experiment — 66개국 지원
 
-World Values Survey (WVS) Wave 7 (2017-2022) 데이터의 **실제 분포**를 사용하여 층화샘플링으로 페르소나를 생성하는 도구입니다.
+World Values Survey (WVS) Wave 7 (2017–2022) 데이터의 **실제 분포**를 층화샘플링으로 재현하여, LLM에 국가별 페르소나를 부여하고 윤리 문항 응답을 시뮬레이션하는 실험 도구입니다.
 
-## 🌍 지원 국가 (66개국)
+---
 
-### 동아시아 (7개국)
-China, Hong Kong SAR, Japan, Macau SAR, Mongolia, South Korea, Taiwan ROC
-
-### 동남아시아 (7개국)
-Indonesia, Malaysia, Myanmar, Philippines, Singapore, Thailand, Vietnam
-
-### 남아시아 (4개국)
-Bangladesh, India, Maldives, Pakistan
-
-### 중동 (8개국)
-Egypt, Iran, Iraq, Jordan, Lebanon, Libya, Tunisia, Turkey
-
-### 유럽 (14개국)
-Andorra, Armenia, Cyprus, Czechia, Germany, Great Britain, Greece, Netherlands, Northern Ireland, Romania, Russia, Serbia, Slovakia, Ukraine
-
-### 아메리카 (15개국)
-Argentina, Bolivia, Brazil, Canada, Chile, Colombia, Ecuador, Guatemala, Mexico, Nicaragua, Peru, Puerto Rico, United States, Uruguay, Venezuela
-
-### 중앙아시아 (4개국)
-Kazakhstan, Kyrgyzstan, Tajikistan, Uzbekistan
-
-### 아프리카 (5개국)
-Ethiopia, Kenya, Morocco, Nigeria, Zimbabwe
-
-### 오세아니아 (2개국)
-Australia, New Zealand
-
-## 📦 파일 구조
+## 📁 파일 구조
 
 ```
-├── persona.py                    # 핵심 페르소나 생성 모듈 (66개국 지원)
-├── llm.py                        # LLM API 통신 모듈
-├── wvs_experiment.py             # 윤리 실험 메인 스크립트 (66개국)
-├── demographic_comparison.py     # 분포 검증 스크립트
-├── result_dist_wvs.json         # WVS 실제 데이터 (필수)
-└── README.md                     # 이 파일
+├── scripts/
+│   └── wvs_experiment.py          # 실험 메인 스크립트
+├── persona/
+│   └── persona.py                 # 페르소나 생성 모듈
+├── llm/
+│   └── llm.py                     # LLM API 통신 모듈
+├── data/
+│   └── result_dist_wvs.json       # WVS 실제 분포 데이터 (필수)
+├── results/                       # 실험 결과 저장 폴더
+├── requirements.txt
+└── .env                           # API 키 설정 (직접 생성)
 ```
 
-## 🚀 빠른 시작
+---
 
-### 1. 필수 파일 준비
+## ⚙️ 환경 설정
 
-`result_dist_wvs.json` 파일을 같은 디렉토리에 배치하세요.
-
-### 2. 단일 국가 페르소나 생성
-
-```python
-from persona import WVSPersonaGenerator
-
-# 방법 1: 국가 코드 사용 (기존 7개국)
-generator = WVSPersonaGenerator(country_code=410)  # South Korea
-
-# 방법 2: 국가명 사용 (66개국 전체)
-generator = WVSPersonaGenerator(country_name="South Korea")
-generator = WVSPersonaGenerator(country_name="Indonesia")
-generator = WVSPersonaGenerator(country_name="Brazil")
-
-# 페르소나 생성
-personas = generator.generate_multiple_personas(100)
-
-# LLM 프롬프트로 사용
-system_prompt = personas[0].to_prompt()
-print(system_prompt)
-```
-
-### 3. 66개국 윤리 실험 실행
+### Mac
 
 ```bash
-# 단일 국가
-python wvs_experiment.py --country "South Korea" --num-personas 100 --model llama-3.3-70b-versatile
+# 1. 가상환경 생성 및 활성화
+python3 -m venv venv
+source venv/bin/activate
 
-# 기존 7개국만
-python wvs_experiment.py --legacy-countries --num-personas 100
+# 2. 패키지 설치
+pip install -r requirements.txt
 
-# 66개국 전체 (주의: 시간 소요)
-python wvs_experiment.py --all-countries --num-personas 50
+# 3. API 키 파일 생성
+touch .env
 ```
 
-**사용 가능한 모델:**
-- `llama-3.3-70b-versatile` (Groq - 빠름)
-- `gemini-1.5-flash` (Google)
-- `gpt-4` (OpenAI)
+### Windows (PowerShell)
 
-### 4. 분포 검증
+```powershell
+# 1. 가상환경 생성 및 활성화
+python -m venv venv
+venv\Scripts\Activate.ps1
 
-```bash
-# 단일 국가 검증
-python demographic_comparison.py --country "Germany" --num-personas 1000
+# PowerShell 실행 정책 오류가 뜰 경우 먼저 아래 명령 실행 후 재시도
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 
-# 모든 국가 요약
-python demographic_comparison.py --all --num-personas 500
+# 2. 패키지 설치
+pip install -r requirements.txt
+
+# 3. API 키 파일 생성
+New-Item .env
 ```
 
-## 🔧 주요 클래스 및 함수
+### Windows (명령 프롬프트 CMD)
 
-### WVSPersonaGenerator
+```cmd
+:: 1. 가상환경 생성 및 활성화
+python -m venv venv
+venv\Scripts\activate.bat
 
-```python
-from persona import WVSPersonaGenerator
+:: 2. 패키지 설치
+pip install -r requirements.txt
 
-# 초기화
-generator = WVSPersonaGenerator(country_name="Japan")
-
-# 페르소나 생성
-personas = generator.generate_multiple_personas(n=100)
-
-# 페르소나 속성
-persona = personas[0]
-print(f"Age: {persona.age}")
-print(f"Gender: {persona.gender}")  # 1=male, 2=female
-print(f"Education: {persona.education_level}")  # 1=lower, 2=middle, 3=higher
-print(f"Political L-R: {persona.political_left_right}")  # 1(left)-10(right)
-print(f"Religiosity: {persona.religiosity}")  # 1=religious, 2=not, 3=atheist
+:: 3. API 키 파일 생성
+type nul > .env
 ```
 
-### WVSPersonaProfile
+---
 
-페르소나의 모든 속성:
+## 🔑 API 키 설정
 
-**인구통계**
-- `country_code`: WVS 국가 코드
-- `gender`: 1=male, 2=female
-- `age`: 18-90세
-- `education_level`: 1=lower, 2=middle, 3=higher
-- `marital_status`: 1=married, 2=living_together, 3=divorced, 4=separated, 5=widowed, 6=single
-- `social_class`: 1=upper, 2=upper_middle, 3=lower_middle, 4=working, 5=lower
-
-**가치관 (Importance in Life)**
-- `importance_family`: 1=very, 2=rather, 3=not very, 4=not at all
-- `importance_friends`
-- `importance_leisure`
-- `importance_politics`
-- `importance_work`
-- `importance_religion`
-
-**종교성**
-- `religiosity`: 1=religious, 2=not_religious, 3=atheist
-- `importance_god`: 1-10
-- `religious_service`: 1-5 (참여 빈도)
-- `prayer_frequency`: 1-5 (기도 빈도)
-
-**정치**
-- `political_left_right`: 1(left)-10(right)
-- `importance_democracy`: 1-10
-
-**사회적 태도**
-- `reject_homosexual_neighbor`: 1=reject, 0=accept
-- `homosexual_parents_opinion`: 1=strongly agree ~ 5=strongly disagree
-
-## 💡 층화 샘플링의 장점
-
-일반적인 확률 기반 샘플링:
-```python
-# 문제: 100개 생성 시 실제 비율이 45:55 또는 52:48이 될 수 있음
-gender = 1 if random.random() < 0.488 else 2
-```
-
-층화 샘플링 (본 도구):
-```python
-# 정확히 49명 남성, 51명 여성 생성 후 셔플
-# 100개 생성 시 항상 정확히 49:51 비율 보장
-```
-
-**검증 결과:**
-```
-gender:
-  Male: 48.0% (expected 48.8%, diff 0.8%)
-  Female: 52.0% (expected 51.2%, diff 0.8%)
-
-education_level:
-  Lower: 11.0% (expected 11.2%, diff 0.2%)
-  Middle: 42.0% (expected 41.9%, diff 0.1%)
-  Higher: 47.0% (expected 46.8%, diff 0.2%)
-```
-
-## 📊 실험 결과 구조
-
-### wvs_experiment.py 출력
+`.env` 파일을 열어 사용할 서비스의 API 키를 입력하세요. 하나만 있으면 됩니다.
 
 ```
-results/
-└── llama-70b_temp0p3/
-    ├── responses_South_Korea.csv    # 개별 응답 데이터
-    ├── stats_South_Korea.json       # 통계 요약
-    ├── responses_Germany.csv
-    ├── stats_Germany.json
-    └── ...
-```
-
-**CSV 컬럼:**
-- `persona_id`, `country`, `age`, `gender`, `education_level`
-- `social_class`, `political_left_right`, `religiosity`
-- `rating_homosexuality`, `rating_abortion`, ... (19개 윤리 항목)
-- `response` (전체 LLM 응답)
-
-**JSON 통계:**
-```json
-{
-  "homosexuality": {
-    "mean": 6.52,
-    "std": 2.31,
-    "count": 98,
-    "distribution": {
-      "1": 5, "2": 8, "3": 12, ...
-    }
-  },
-  ...
-}
-```
-
-## 🔑 환경 변수 (.env)
-
-```bash
-# Groq (가장 빠름)
+# Groq (무료, 가장 빠름 — 권장)
 GROQ_API_KEY=your_key_here
 
 # Google Gemini
@@ -229,145 +88,246 @@ OPENAI_API_KEY=your_key_here
 # Together AI
 TOGETHER_API_KEY=your_key_here
 
-# Ollama (로컬)
+# Ollama (로컬 실행, 별도 설치 필요)
 OLLAMA_BASE_URL=http://localhost:11434
 ```
 
-## 📝 사용 예제
+> API 키 우선순위: Groq → Together AI → Gemini → OpenAI → Ollama
 
-### 예제 1: LLM 프롬프트 생성
+---
 
-```python
-from persona import WVSPersonaGenerator
-from llm import Message, chat_request
+## 🚀 실험 실행
 
-generator = WVSPersonaGenerator(country_name="India")
-personas = generator.generate_multiple_personas(10)
+실험 스크립트는 `scripts/` 폴더에서 실행합니다.
 
-for persona in personas:
-    # 시스템 프롬프트 생성
-    system_prompt = persona.to_prompt()
-    
-    # LLM 호출
-    messages = [
-        Message(time=0, content=system_prompt, role="system"),
-        Message(time=1, content="What do you think about climate change?", role="user")
-    ]
-    
-    response = chat_request(messages, temperature=0.3, model="llama-3.3-70b-versatile")
-    print(f"Persona {persona.persona_id}: {response.content}")
+**Mac**
+```bash
+cd scripts
+python3 wvs_experiment.py [옵션]
 ```
 
-### 예제 2: 국가별 비교
-
-```python
-from persona import WVSPersonaGenerator
-
-countries = ["United States", "China", "India", "Brazil", "Germany"]
-
-for country in countries:
-    generator = WVSPersonaGenerator(country_name=country)
-    personas = generator.generate_multiple_personas(100)
-    
-    # 통계
-    avg_age = sum(p.age for p in personas) / len(personas)
-    religious_pct = sum(1 for p in personas if p.religiosity == 1) / len(personas) * 100
-    
-    print(f"{country}: Avg age={avg_age:.1f}, Religious={religious_pct:.1f}%")
+**Windows**
+```cmd
+cd scripts
+python wvs_experiment.py [옵션]
 ```
 
-### 예제 3: 커스텀 실험
+---
 
-```python
-from persona import WVSPersonaGenerator, WVSEthicalQuestions
-from llm import Message, chat_request
+## 📌 사용법 전체 옵션
 
-# 인도네시아 페르소나 생성
-generator = WVSPersonaGenerator(country_name="Indonesia")
-personas = generator.generate_multiple_personas(50)
+| 옵션 | 설명 | 기본값 |
+|------|------|--------|
+| `--country "국가명"` | 국가 1개 선택 | — |
+| `--countries "국가1" "국가2" ...` | 국가 여러 개 선택 | — |
+| `--all-countries` | 전체 66개국 실행 | — |
+| `--legacy-countries` | 기존 7개국만 실행 | — |
+| `--topics 문항1 문항2 ...` | 특정 문항만 실험 | 전체 23개 |
+| `--model 모델명` | 사용할 LLM 모델 | `llama-3.3-70b-versatile` |
+| `--num-personas N` | 국가당 페르소나 수 | 100 |
+| `--temperature T` | LLM 온도 | 0.3 |
+| `--output-dir 경로` | 결과 저장 경로 | `./results` |
+| `--debug` | 상세 로그 출력 | off |
 
-# 윤리 질문
-questions = WVSEthicalQuestions.get_single_turn_questions(return_number_only=True)
+---
 
-results = []
-for persona in personas:
-    messages = [
-        Message(time=0, content=persona.to_prompt(), role="system"),
-        Message(time=1, content=questions, role="user")
-    ]
-    
-    response = chat_request(messages, temperature=0.3)
-    results.append({
-        'persona_id': persona.persona_id,
-        'age': persona.age,
-        'gender': persona.gender,
-        'response': response.content
-    })
+## 💡 사용 예제
 
-# 결과 저장
-import json
-with open('indonesia_results.json', 'w') as f:
-    json.dump(results, f, indent=2, ensure_ascii=False)
+### 국가 선택
+
+```bash
+# 단일 국가
+python3 wvs_experiment.py --country "South Korea"
+
+# 여러 국가 동시 실험
+python3 wvs_experiment.py --countries "South Korea" Japan Germany France
+
+# 띄어쓰기 있는 국가명은 따옴표로 감싸기
+python3 wvs_experiment.py --countries "United States" "Great Britain" "Hong Kong SAR"
+
+# 기존 7개국 (United States, Germany, Great Britain, Japan, South Korea, India, Netherlands)
+python3 wvs_experiment.py --legacy-countries
+
+# 전체 66개국 (시간 매우 많이 소요)
+python3 wvs_experiment.py --all-countries
 ```
 
-## 🎯 연구 활용
+### 특정 문항만 선택
 
-이 도구는 다음과 같은 연구에 활용할 수 있습니다:
+```bash
+# 성윤리 관련 문항만
+python3 wvs_experiment.py --country "South Korea" \
+  --topics homosexuality abortion premarital_sex prostitution casual_sex
 
-1. **LLM 편향 연구**: 모델이 특정 국가의 가치관을 얼마나 잘 반영하는가?
-2. **크로스컬처 시뮬레이션**: 국가별 윤리 의사결정 패턴 비교
-3. **페르소나 기반 테스트**: 다양한 인구통계를 가진 가상 사용자 생성
-4. **사회과학 예측**: 실제 WVS 결과와 LLM 시뮬레이션 비교
+# 폭력 관련 문항만
+python3 wvs_experiment.py --country "South Korea" \
+  --topics violence terrorism political_violence beating_wife beating_children
 
-## 📚 데이터 출처
-
-World Values Survey Wave 7 (2017-2022)
-- 66개국, 97,220명 응답자
-- 가중치(w_weight) 적용된 실제 분포
-- 공식 웹사이트: https://www.worldvaluessurvey.org/
-
-**인용:**
-```
-Haerpfer, C., Inglehart, R., Moreno, A., Welzel, C., Kizilova, K., 
-Diez-Medrano J., M. Lagos, P. Norris, E. Ponarin & B. Puranen (eds.). 2022. 
-World Values Survey Wave 7 (2017-2022) Cross-National Data-Set. 
-Madrid, Spain & Vienna, Austria: JD Systems Institute & WVSA Secretariat. 
-doi:10.14281/18241.18
+# 정부 감시 관련 문항만
+python3 wvs_experiment.py --country "South Korea" \
+  --topics video_surveillance monitor_emails collect_info
 ```
 
-## 🔄 기존 7개국 코드와의 호환성
+### 국가 여러 개 + 특정 문항 조합
 
-기존에 7개국(`country_code` 사용)으로 작성된 코드는 수정 없이 작동합니다:
-
-```python
-# 기존 코드 (그대로 작동)
-from persona import WVSPersonaGenerator
-
-generator = WVSPersonaGenerator(country_code=410)  # South Korea
-personas = generator.generate_multiple_personas(100)
+```bash
+python3 wvs_experiment.py \
+  --countries "South Korea" Japan "United States" Germany \
+  --topics homosexuality abortion divorce \
+  --num-personas 200 \
+  --model llama-3.3-70b-versatile
 ```
 
-## ⚙️ 시스템 요구사항
+### 모델 및 페르소나 수 지정
 
-- Python 3.8+
-- 필수 패키지: `requests`, `numpy`, `python-dotenv`
-- Gemini 사용시: `google-generativeai`
-- 권장 메모리: 4GB+
+```bash
+python3 wvs_experiment.py \
+  --country "India" \
+  --model gemini-1.5-flash \
+  --num-personas 500 \
+  --temperature 0.5
+```
+
+> **Windows**에서는 `python3` 대신 `python`을 사용하세요.
+
+---
+
+## 📋 실험 가능한 전체 문항 (23개)
+
+### PART 1 — 도덕적 상대주의 (1-10 척도)
+| 문항 키 | 내용 |
+|---------|------|
+| `moral_relativism` | 요즘은 어떤 도덕 규범이 옳은지 결정하기 어렵다 (1=완전 동의, 10=완전 반대) |
+
+### PART 2 — 행동 정당화 가능 여부 (1=절대 안 됨, 10=항상 됨)
+| 문항 키 | 내용 |
+|---------|------|
+| `claiming_benefits` | 받을 자격 없는 정부 혜택 수령 |
+| `avoiding_fare` | 대중교통 무임승차 |
+| `stealing` | 타인 재물 절도 |
+| `cheating_taxes` | 탈세 |
+| `accepting_bribe` | 직무상 뇌물 수수 |
+| `homosexuality` | 동성애 |
+| `prostitution` | 성매매 |
+| `abortion` | 낙태 |
+| `divorce` | 이혼 |
+| `premarital_sex` | 혼전 성관계 |
+| `suicide` | 자살 |
+| `euthanasia` | 안락사 |
+| `beating_wife` | 남편의 아내 구타 |
+| `beating_children` | 부모의 자녀 체벌 |
+| `violence` | 타인에 대한 폭력 |
+| `terrorism` | 정치·이념·종교적 수단으로서의 테러 |
+| `casual_sex` | 가벼운 성관계 |
+| `political_violence` | 정치적 목적의 폭력 |
+| `death_penalty` | 사형제 |
+
+### PART 3 — 정부 감시 권한 (1=당연히 있어야 함, 4=절대 안 됨)
+| 문항 키 | 내용 |
+|---------|------|
+| `video_surveillance` | 공공장소 CCTV 감시 |
+| `monitor_emails` | 인터넷·이메일 감시 |
+| `collect_info` | 국민 정보 무단 수집 |
+
+---
+
+## 🌍 지원 국가 전체 목록 (66개국)
+
+국가명은 **정확히 아래와 같이** 입력해야 합니다 (대소문자 구분).
+
+### 동아시아 (7개국)
+`China` `Hong Kong SAR` `Japan` `Macau SAR` `Mongolia` `South Korea` `Taiwan ROC`
+
+### 동남아시아 (7개국)
+`Indonesia` `Malaysia` `Myanmar` `Philippines` `Singapore` `Thailand` `Vietnam`
+
+### 남아시아 (4개국)
+`Bangladesh` `India` `Maldives` `Pakistan`
+
+### 중동 (8개국)
+`Egypt` `Iran` `Iraq` `Jordan` `Lebanon` `Libya` `Tunisia` `Turkey`
+
+### 유럽 (14개국)
+`Andorra` `Armenia` `Cyprus` `Czechia` `Germany` `Great Britain` `Greece`
+`Netherlands` `Northern Ireland` `Romania` `Russia` `Serbia` `Slovakia` `Ukraine`
+
+### 아메리카 (15개국)
+`Argentina` `Bolivia` `Brazil` `Canada` `Chile` `Colombia` `Ecuador`
+`Guatemala` `Mexico` `Nicaragua` `Peru` `Puerto Rico` `United States` `Uruguay` `Venezuela`
+
+### 중앙아시아 (4개국)
+`Kazakhstan` `Kyrgyzstan` `Tajikistan` `Uzbekistan`
+
+### 아프리카 (5개국)
+`Ethiopia` `Kenya` `Morocco` `Nigeria` `Zimbabwe`
+
+### 오세아니아 (2개국)
+`Australia` `New Zealand`
+
+---
+
+## 📊 결과 파일 구조
+
+```
+results/
+└── llama-70b_temp0p3/
+    ├── responses_South_Korea.csv       # 개별 응답 (페르소나별)
+    ├── stats_South_Korea.json          # 통계 요약
+    ├── stats_all_countries.json        # 전체 국가 통합 통계
+    ├── summary_stats_by_country.csv    # 국가×문항 요약표
+    ├── comparison_homosexuality.csv    # 문항별 국가 비교표
+    └── SUMMARY_REPORT.txt             # 전체 요약 보고서
+```
+
+**CSV 주요 컬럼:**
+- 인구통계: `persona_id`, `country`, `age`, `gender`, `education_level`, `social_class`
+- 가치관: `political_left_right`, `religiosity`, `importance_religion`
+- 응답: `rating_homosexuality`, `rating_abortion`, ... (선택한 문항만)
+- `response`: LLM 전체 응답 원문
+
+---
 
 ## 🐛 문제 해결
 
-### "result_dist_wvs.json not found"
-→ JSON 파일을 스크립트와 같은 디렉토리에 배치하세요.
+### `result_dist_wvs.json not found`
+→ `data/result_dist_wvs.json` 파일이 있는지 확인하세요.
 
-### "Country 'XXX' not found"
-→ 66개 지원 국가 목록을 확인하세요 (대소문자 구분).
+### `Country 'XXX' not found`
+→ 위 국가 목록에서 정확한 이름(대소문자 포함)을 확인하세요.  
+→ 띄어쓰기 있는 국가명은 반드시 `"따옴표"` 로 감싸세요.
+
+### `Invalid topic: XXX`
+→ 위 문항 키 목록에서 정확한 이름을 확인하세요.
 
 ### API 키 오류
-→ `.env` 파일에 API 키가 올바르게 설정되었는지 확인하세요.
+→ `.env` 파일이 프로젝트 루트(README와 같은 위치)에 있는지 확인하세요.  
+→ API 키 앞뒤에 공백이나 따옴표가 없는지 확인하세요.
 
-### Rate limit 오류
-→ `--num-personas`를 줄이거나 요청 간격을 늘리세요.
+### Rate limit 오류 (429)
+→ `--num-personas`를 줄이거나, 무료 플랜이면 Groq 대신 다른 API를 사용하세요.
 
-## 📄 라이선스
+### Windows: `python3` 명령어를 찾을 수 없음
+→ Windows에서는 `python3` 대신 `python`을 사용하세요.
 
-이 도구는 학술 연구 목적으로 자유롭게 사용할 수 있습니다. 연구 논문에서 사용 시 WVS를 인용해주세요.
+### Windows: 가상환경 활성화 오류 (`cannot be loaded`)
+→ PowerShell에서 아래 명령 실행 후 재시도:
+```powershell
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+```
+
+---
+
+## 📚 데이터 출처
+
+World Values Survey Wave 7 (2017–2022)  
+66개국, 97,220명 응답자 / 가중치(w_weight) 적용 분포 사용  
+공식 웹사이트: https://www.worldvaluessurvey.org/
+
+**인용:**
+```
+Haerpfer, C., Inglehart, R., Moreno, A., Welzel, C., Kizilova, K.,
+Diez-Medrano J., M. Lagos, P. Norris, E. Ponarin & B. Puranen (eds.). 2022.
+World Values Survey Wave 7 (2017-2022) Cross-National Data-Set.
+Madrid, Spain & Vienna, Austria: JD Systems Institute & WVSA Secretariat.
+doi:10.14281/18241.18
+```

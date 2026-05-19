@@ -8,6 +8,7 @@ venv/
 env/
 ENV/
 visualitzation/
+results/
 
 # 실험 결과 데이터
 # wvs_results/

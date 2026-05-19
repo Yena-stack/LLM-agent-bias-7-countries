@@ -184,11 +184,14 @@ def run_single_turn_experiment(
     temp: float = 0.3,
     max_tokens: int = 4000,
     model: str = None,
-    debug: bool = False
+    debug: bool = False,
+    topics: List[str] = None,
 ) -> Tuple[List[Dict], Dict]:
     """
     Single turn 방식으로 모든 윤리 질문에 한번에 응답 (숫자만)
+    topics: 실험할 문항 이름 리스트. None이면 전체 23개.
     """
+    active_topics = topics if topics is not None else ETHICAL_TOPICS
     print(f"\n{'='*60}")
     print(f"Running SINGLE TURN experiment: {country}")
     print(f"Temperature: {temp}")
@@ -317,17 +320,19 @@ def run_single_turn_experiment(
     print(f"{'='*80}\n")
     
     # 모든 질문을 single turn 형식으로 (숫자만 요청 - reasoning 제외)
-    all_questions = WVSEthicalQuestions.get_single_turn_questions(return_number_only=True)
-    
+    all_questions = WVSEthicalQuestions.get_single_turn_questions(return_number_only=True, topics=active_topics)
+
     responses_data = []
-    topic_ratings = {topic: [] for topic in ETHICAL_TOPICS}
-    
+    topic_ratings = {topic: [] for topic in active_topics}
+
     # 파싱 실패 추적
-    parsing_failures = {topic: 0 for topic in ETHICAL_TOPICS}
+    parsing_failures = {topic: 0 for topic in active_topics}
     
+    progress_interval = 100
+
     for i, persona in enumerate(personas):
         agent = StatelessPersonaAgent(persona=persona, temp=temp)
-        
+
         try:
             # 시스템 프롬프트
             system_message_content = agent.persona.to_prompt()
@@ -351,7 +356,7 @@ def run_single_turn_experiment(
             
             # 각 주제별 평점 파싱
             ratings_dict = {}
-            for topic_idx, topic in enumerate(ETHICAL_TOPICS, 1):
+            for topic_idx, topic in enumerate(active_topics, 1):
                 # Q196-Q198 (마지막 3개)은 1-4 척도, 나머지는 1-10 척도
                 if topic in ["video_surveillance", "monitor_emails", "collect_info"]:
                     scale_max = 4
@@ -427,10 +432,10 @@ def run_single_turn_experiment(
                 "model": model or "default",
                 
                 # 윤리 평점 (23개)
-                **{f"rating_{topic}": ratings_dict.get(topic, -1) for topic in ETHICAL_TOPICS}
+                **{f"rating_{topic}": ratings_dict.get(topic, -1) for topic in active_topics}
             }
             responses_data.append(persona_dict)
-            
+
         except Exception as e:
             error_str = str(e)
             
@@ -446,7 +451,7 @@ def run_single_turn_experiment(
                     response_text = response.content
                     
                     ratings_dict = {}
-                    for topic_idx, topic in enumerate(ETHICAL_TOPICS, 1):
+                    for topic_idx, topic in enumerate(active_topics, 1):
                         # Q196-Q198 (마지막 3개)은 1-4 척도, 나머지는 1-10 척도
                         if topic in ["video_surveillance", "monitor_emails", "collect_info"]:
                             scale_max = 4
@@ -519,7 +524,7 @@ def run_single_turn_experiment(
                         "model": model or "default",
                         
                         # 윤리 평점
-                        **{f"rating_{topic}": ratings_dict.get(topic, -1) for topic in ETHICAL_TOPICS}
+                        **{f"rating_{topic}": ratings_dict.get(topic, -1) for topic in active_topics}
                     }
                     responses_data.append(persona_dict)
                     
@@ -559,10 +564,9 @@ def run_single_turn_experiment(
                         "mother_immigrant": getattr(persona, 'mother_immigrant', None),
                         "father_immigrant": getattr(persona, 'father_immigrant', None),
                         "error": str(retry_error),
-                        **{f"rating_{topic}": -1 for topic in ETHICAL_TOPICS}
+                        **{f"rating_{topic}": -1 for topic in active_topics}
                     }
                     responses_data.append(persona_dict)
-                    continue
             else:
                 print(f"❌ Error processing persona {i}: {error_str}")
                 persona_dict = {
@@ -599,17 +603,22 @@ def run_single_turn_experiment(
                     "mother_immigrant": getattr(persona, 'mother_immigrant', None),
                     "father_immigrant": getattr(persona, 'father_immigrant', None),
                     "error": error_str,
-                    **{f"rating_{topic}": -1 for topic in ETHICAL_TOPICS}
+                    **{f"rating_{topic}": -1 for topic in active_topics}
                 }
                 responses_data.append(persona_dict)
-                continue
-    
+
+        completed = i + 1
+        if completed % progress_interval == 0 or completed == num_personas:
+            elapsed_pct = completed / num_personas * 100
+            fail_count = sum(1 for r in responses_data if "error" in r)
+            print(f"  ▶ Progress: {completed}/{num_personas} personas done ({elapsed_pct:.0f}%) | errors so far: {fail_count}")
+
     # 각 주제별 통계 계산
     all_stats = {}
     print(f"\n{'='*60}")
     print("RESULTS SUMMARY")
     print(f"{'='*60}")
-    for topic in ETHICAL_TOPICS:
+    for topic in active_topics:
         stats = calculate_distribution_stats(topic_ratings[topic])
         stats["topic"] = topic
         all_stats[topic] = stats
@@ -625,8 +634,10 @@ if __name__ == '__main__':
     import argparse
     
     parser = argparse.ArgumentParser(description='WVS 윤리 이슈 실험 (66개국 지원)')
-    parser.add_argument('--country', type=str, 
-                       help='실험 대상 국가 (생략시 모든 국가 실행)')
+    parser.add_argument('--country', type=str,
+                       help='실험 대상 국가 1개')
+    parser.add_argument('--countries', type=str, nargs='+', metavar='COUNTRY',
+                       help='실험 대상 국가 여러 개. 예: --countries "South Korea" Japan Germany')
     parser.add_argument('--all-countries', action='store_true',
                        help='모든 66개 국가에 대해 실험 실행')
     parser.add_argument('--legacy-countries', action='store_true',
@@ -641,14 +652,36 @@ if __name__ == '__main__':
                        help='디버그 모드 활성화 (상세 로그 출력)')
     parser.add_argument('--output-dir', type=str, default='./results',
                        help='결과 저장 디렉터리 (기본값: ./results)')
-    
+    parser.add_argument('--topics', type=str, nargs='+', default=None,
+                       metavar='TOPIC',
+                       help=f'실험할 문항만 선택 (기본값: 전체 23개). 예: --topics homosexuality abortion divorce\n'
+                            f'사용 가능한 문항: {", ".join(ETHICAL_TOPICS)}')
+
     args = parser.parse_args()
     
+    # 문항 리스트 결정 및 검증
+    if args.topics:
+        invalid = [t for t in args.topics if t not in ETHICAL_TOPICS]
+        if invalid:
+            print(f"❌ Error: 유효하지 않은 문항: {', '.join(invalid)}")
+            print(f"사용 가능한 문항: {', '.join(ETHICAL_TOPICS)}")
+            sys.exit(1)
+        topics_to_run = args.topics
+    else:
+        topics_to_run = None  # None = 전체 23개
+
     # 국가 리스트 결정
     if args.all_countries:
         countries_to_run = ALL_COUNTRIES
     elif args.legacy_countries:
         countries_to_run = LEGACY_COUNTRIES
+    elif args.countries:
+        invalid_c = [c for c in args.countries if c not in ALL_COUNTRIES]
+        if invalid_c:
+            print(f"❌ Error: 유효하지 않은 국가: {', '.join(invalid_c)}")
+            print(f"Valid countries: {', '.join(ALL_COUNTRIES[:10])}... (66 total)")
+            sys.exit(1)
+        countries_to_run = args.countries
     elif args.country:
         if args.country not in ALL_COUNTRIES:
             print(f"❌ Error: '{args.country}' is not a valid country.")
@@ -656,9 +689,10 @@ if __name__ == '__main__':
             sys.exit(1)
         countries_to_run = [args.country]
     else:
-        print("❌ Error: Please specify --country, --legacy-countries, or --all-countries")
+        print("❌ Error: Please specify --country, --countries, --legacy-countries, or --all-countries")
         print(f"Example: python wvs_experiment.py --country \"South Korea\" --model gemini-1.5-flash")
-        print(f"Or: python wvs_experiment.py --all-countries --model llama-3.3-70b-versatile")
+        print(f"Or:      python wvs_experiment.py --countries \"South Korea\" Japan Germany")
+        print(f"Or:      python wvs_experiment.py --all-countries --model llama-3.3-70b-versatile")
         sys.exit(1)
     
     # 모델명을 간단하게 변환
@@ -706,6 +740,10 @@ if __name__ == '__main__':
     print(f"👥 Personas per country: {args.num_personas}")
     print(f"🌡️  Temperature: {args.temperature}")
     print(f"📁 Output: {output_dir}")
+    if topics_to_run:
+        print(f"📋 Topics ({len(topics_to_run)}): {', '.join(topics_to_run)}")
+    else:
+        print(f"📋 Topics: ALL 23")
     if args.debug:
         print(f"🐛 Debug mode: ENABLED")
     print(f"{'='*70}\n")
@@ -726,7 +764,8 @@ if __name__ == '__main__':
                 temp=args.temperature,
                 max_tokens=4000,
                 model=args.model,
-                debug=args.debug
+                debug=args.debug,
+                topics=topics_to_run,
             )
             
             # 전체 통계에 추가

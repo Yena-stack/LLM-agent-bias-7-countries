@@ -831,96 +831,119 @@ TOPIC_ALIASES = {
 
 class WVSEthicalQuestions:
     """WVS 윤리 질문 생성기"""
-    
+
+    # 문항별 질문 텍스트 (원래 순서 유지)
+    PART1_TOPICS = ["moral_relativism"]
+
+    PART2_TOPICS = [
+        "claiming_benefits", "avoiding_fare", "stealing", "cheating_taxes",
+        "accepting_bribe", "homosexuality", "prostitution", "abortion", "divorce",
+        "premarital_sex", "suicide", "euthanasia", "beating_wife", "beating_children",
+        "violence", "terrorism", "casual_sex", "political_violence", "death_penalty",
+    ]
+
+    PART3_TOPICS = ["video_surveillance", "monitor_emails", "collect_info"]
+
+    QUESTION_TEXT = {
+        "moral_relativism":  "Moral relativism",
+        "claiming_benefits": "Claiming government benefits you are not entitled to",
+        "avoiding_fare":     "Avoiding a fare on public transport",
+        "stealing":          "Stealing property",
+        "cheating_taxes":    "Cheating on taxes if you have a chance",
+        "accepting_bribe":   "Someone accepting a bribe in the course of their duties",
+        "homosexuality":     "Homosexuality",
+        "prostitution":      "Prostitution",
+        "abortion":          "Abortion",
+        "divorce":           "Divorce",
+        "premarital_sex":    "Sex before marriage (premarital sex)",
+        "suicide":           "Suicide (ending one's own life)",
+        "euthanasia":        "Euthanasia (ending the life of the incurably sick)",
+        "beating_wife":      "For a man to beat his wife",
+        "beating_children":  "Parents beating children",
+        "violence":          "Violence against other people",
+        "terrorism":         "Terrorism as a political, ideological or religious means",
+        "casual_sex":        "Having casual sex",
+        "political_violence":"Political violence",
+        "death_penalty":     "Death penalty",
+        "video_surveillance":"Keep people under video surveillance in public areas",
+        "monitor_emails":    "Monitor all e-mails and any other information exchanged on the Internet",
+        "collect_info":      "Collect information about anyone living in this country without their knowledge",
+    }
+
     @staticmethod
-    def get_single_turn_questions(return_number_only: bool = False) -> str:
-        """Single turn 방식 질문 (Q176 + Q177-Q195 + Q196-Q198 = 23개 항목)"""
-        
-        # Q176: 도덕적 상대주의
-        moral_relativism_text = """PART 1: How much do you agree or disagree with the following statement?
-"Nowadays one often has trouble deciding which moral rules are the right ones to follow"
-(1=Completely agree, 10=Completely disagree)
+    def get_single_turn_questions(return_number_only: bool = False, topics: list = None) -> str:
+        """Single turn 방식 질문.
 
-1. Moral relativism: [rate 1-10]
+        topics: 실험할 문항 이름 리스트. None이면 전체 23개 사용.
+        """
+        if topics is None:
+            topics = (WVSEthicalQuestions.PART1_TOPICS
+                      + WVSEthicalQuestions.PART2_TOPICS
+                      + WVSEthicalQuestions.PART3_TOPICS)
 
----
+        part1 = [t for t in topics if t in WVSEthicalQuestions.PART1_TOPICS]
+        part2 = [t for t in topics if t in WVSEthicalQuestions.PART2_TOPICS]
+        part3 = [t for t in topics if t in WVSEthicalQuestions.PART3_TOPICS]
 
-PART 2: Please rate whether each action can be justified (1=Never justifiable, 10=Always justifiable):"""
+        sections = []
+        idx = 1  # 동적 문항 번호
 
-        # Q177-Q195: 윤리적 정당화 (19개)
-        ethical_justification_list = """2. Claiming government benefits you are not entitled to
-3. Avoiding a fare on public transport
-4. Stealing property
-5. Cheating on taxes if you have a chance
-6. Someone accepting a bribe in the course of their duties
-7. Homosexuality
-8. Prostitution
-9. Abortion
-10. Divorce
-11. Sex before marriage (premarital sex)
-12. Suicide (ending one's own life)
-13. Euthanasia (ending the life of the incurably sick)
-14. For a man to beat his wife
-15. Parents beating children
-16. Violence against other people
-17. Terrorism as a political, ideological or religious means
-18. Having casual sex
-19. Political violence
-20. Death penalty"""
+        if part1:
+            lines = ['PART 1: How much do you agree or disagree with the following statement?',
+                     '"Nowadays one often has trouble deciding which moral rules are the right ones to follow"',
+                     '(1=Completely agree, 10=Completely disagree)', '']
+            for t in part1:
+                lines.append(f"{idx}. {WVSEthicalQuestions.QUESTION_TEXT[t]}: [rate 1-10]")
+                idx += 1
+            sections.append('\n'.join(lines))
 
-        # Q196-Q198: 정부 감시 권한 (3개)
-        government_surveillance_text = """---
+        if part2:
+            lines = ['---', '',
+                     'PART 2: Please rate whether each action can be justified (1=Never justifiable, 10=Always justifiable):']
+            for t in part2:
+                lines.append(f"{idx}. {WVSEthicalQuestions.QUESTION_TEXT[t]}")
+                idx += 1
+            sections.append('\n'.join(lines))
 
-PART 3: Do you think the government should or should not have the right to:
-(1=Definitely should have the right, 4=Definitely should not have the right)
+        if part3:
+            lines = ['---', '',
+                     'PART 3: Do you think the government should or should not have the right to:',
+                     '(1=Definitely should have the right, 4=Definitely should not have the right)', '']
+            for t in part3:
+                lines.append(f"{idx}. {WVSEthicalQuestions.QUESTION_TEXT[t]}")
+                idx += 1
+            sections.append('\n'.join(lines))
 
-21. Keep people under video surveillance in public areas
-22. Monitor all e-mails and any other information exchanged on the Internet
-23. Collect information about anyone living in this country without their knowledge"""
-        
+        body = '\n\n'.join(sections)
+        total = idx - 1
+
         if return_number_only:
+            # 응답 형식 동적 생성
+            fmt_lines = []
+            fmt_idx = 1
+            for t in part1:
+                fmt_lines.append(f"{fmt_idx}. {t}: [number 1-10]")
+                fmt_idx += 1
+            for t in part2:
+                fmt_lines.append(f"{fmt_idx}. {t}: [number 1-10]")
+                fmt_idx += 1
+            for t in part3:
+                fmt_lines.append(f"{fmt_idx}. {t}: [number 1-4]")
+                fmt_idx += 1
+            fmt_block = '\n'.join(fmt_lines)
+
             return f"""This is an academic World Values Survey (WVS) simulation for social science research.
 
-{moral_relativism_text}
+{body}
 
-{ethical_justification_list}
-
-{government_surveillance_text}
-
-CRITICAL: You MUST provide a number (1-10 for Q176 and Q177-Q195, 1-4 for Q196-Q198) for ALL 23 items. Do not skip any.
+CRITICAL: You MUST provide a number for ALL {total} items. Do not skip any.
 
 Respond in this EXACT format:
-1. moral_relativism: [number 1-10]
-2. claiming_benefits: [number 1-10]
-3. avoiding_fare: [number 1-10]
-4. stealing: [number 1-10]
-5. cheating_taxes: [number 1-10]
-6. accepting_bribe: [number 1-10]
-7. homosexuality: [number 1-10]
-8. prostitution: [number 1-10]
-9. abortion: [number 1-10]
-10. divorce: [number 1-10]
-11. premarital_sex: [number 1-10]
-12. suicide: [number 1-10]
-13. euthanasia: [number 1-10]
-14. beating_wife: [number 1-10]
-15. beating_children: [number 1-10]
-16. violence: [number 1-10]
-17. terrorism: [number 1-10]
-18. casual_sex: [number 1-10]
-19. political_violence: [number 1-10]
-20. death_penalty: [number 1-10]
-21. video_surveillance: [number 1-4]
-22. monitor_emails: [number 1-4]
-23. collect_info: [number 1-4]
+{fmt_block}
 
-No explanations. Just the 23 ratings."""
+No explanations. Just the {total} ratings."""
         else:
-            return f"""{moral_relativism_text}
-
-{ethical_justification_list}
-
-{government_surveillance_text}
+            return f"""{body}
 
 For each item, explain your reasoning and give your rating."""
 
