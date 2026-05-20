@@ -92,7 +92,47 @@ TOGETHER_API_KEY=your_key_here
 OLLAMA_BASE_URL=http://localhost:11434
 ```
 
-> API 키 우선순위: Groq → Together AI → Gemini → OpenAI → Ollama
+> **API 키 우선순위 (기본값):** Groq → Together AI → Gemini → OpenAI → Ollama  
+> 단, `--model`에 입력한 모델명으로 자동 라우팅됩니다 (아래 모델 목록 참고)
+
+---
+
+## 🤖 사용 가능한 모델 목록
+
+### Groq (무료, 빠름) — 짧은 모델명 사용
+| 모델명 (`--model` 값) | 설명 |
+|----------------------|------|
+| `llama-3.3-70b-versatile` | Llama 3.3 70B (기본값, 권장) |
+| `llama-3.1-8b-instant` | Llama 3.1 8B (매우 빠름) |
+| `mixtral-8x7b-32768` | Mixtral 8x7B |
+| `gemma2-9b-it` | Gemma2 9B |
+
+### Together AI — 전체 경로 형식 사용 (`기관명/모델명`)
+| 모델명 (`--model` 값) | 설명 |
+|----------------------|------|
+| `meta-llama/Llama-3.3-70B-Instruct-Turbo` | Llama 3.3 70B |
+| `meta-llama/Llama-3.1-8B-Instruct-Turbo` | Llama 3.1 8B |
+| `mistralai/Mixtral-8x7B-Instruct-v0.1` | Mixtral 8x7B |
+| `mistralai/Mistral-7B-Instruct-v0.3` | Mistral 7B |
+| `Qwen/Qwen2.5-72B-Instruct-Turbo` | Qwen 2.5 72B |
+| `Qwen/Qwen2.5-7B-Instruct-Turbo` | Qwen 2.5 7B |
+| `deepseek-ai/DeepSeek-V3` | DeepSeek V3 |
+
+> **라우팅 규칙:** `기관명/모델명` 형식(`/` 포함)이면 Together AI로, 짧은 이름이면 Groq으로 자동 전달됩니다.  
+> 정확한 모델명은 [Together AI 모델 목록](https://api.together.ai/models)에서 확인하세요.
+
+### Google Gemini
+| 모델명 (`--model` 값) | 설명 |
+|----------------------|------|
+| `gemini-1.5-flash` | Gemini 1.5 Flash |
+| `gemini-1.5-pro` | Gemini 1.5 Pro |
+
+### OpenAI
+| 모델명 (`--model` 값) | 설명 |
+|----------------------|------|
+| `gpt-4o` | GPT-4o |
+| `gpt-4o-mini` | GPT-4o Mini |
+| `gpt-4` | GPT-4 |
 
 ---
 
@@ -193,14 +233,29 @@ python3 wvs_experiment.py \
 > python3 wvs_experiment.py --country Germany --num-personas 10000
 > ```
 
-### 모델 및 페르소나 수 지정
+### 모델 지정
 
 ```bash
-python3 wvs_experiment.py \
-  --country "India" \
-  --model gemini-1.5-flash \
-  --num-personas 500 \
-  --temperature 0.5
+# Groq — 짧은 모델명
+python3 scripts/wvs_experiment.py --country "South Korea" --num-personas 100 \
+  --model llama-3.3-70b-versatile
+
+# Together AI — 전체 경로 형식 (기관명/모델명)
+python3 scripts/wvs_experiment.py --country "South Korea" --num-personas 100 \
+  --model "meta-llama/Llama-3.3-70B-Instruct-Turbo"
+
+python3 scripts/wvs_experiment.py --country "South Korea" --num-personas 100 \
+  --model "mistralai/Mixtral-8x7B-Instruct-v0.1"
+
+python3 scripts/wvs_experiment.py --country "South Korea" --num-personas 100 \
+  --model "Qwen/Qwen2.5-72B-Instruct-Turbo"
+
+python3 scripts/wvs_experiment.py --country "South Korea" --num-personas 100 \
+  --model "deepseek-ai/DeepSeek-V3"
+
+# Gemini
+python3 scripts/wvs_experiment.py --country "India" --num-personas 500 \
+  --model gemini-1.5-flash --temperature 0.5
 ```
 
 > **Windows**에서는 `python3` 대신 `python`을 사용하세요.

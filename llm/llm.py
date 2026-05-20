@@ -344,6 +344,30 @@ def _chat_request_openai_compatible(
     # 모델명에 따라 적절한 API URL과 헤더 선택
     model_lower = model.lower()
     
+    # Together AI 전용 모델 키워드 (Groq보다 먼저 체크)
+    TOGETHER_MODEL_KEYWORDS = [
+        'meta-llama',           # Meta Llama (Together 전체 경로)
+        'mistralai/',           # Mistral (Together 경로 형식)
+        'mixtral',              # Mixtral
+        'qwen',                 # Qwen
+        'deepseek',             # DeepSeek
+        'microsoft/',           # Phi 등 Microsoft 모델
+        'google/',              # Gemma (Together 경로 형식)
+        'nvidia/',              # NVIDIA 모델
+        'togethercomputer',     # Together 자체 모델
+    ]
+    # Groq 전용 모델 키워드
+    GROQ_MODEL_KEYWORDS = [
+        'versatile', 'instant', 'groq',
+        'llama-3.3', 'llama-3.1', 'llama-3',  # 짧은 Groq 형식
+        'llama3',
+        'gemma2-9b', 'gemma-7b',
+        'whisper',
+    ]
+
+    is_together_model = TOGETHER_API_KEY and any(kw in model_lower for kw in TOGETHER_MODEL_KEYWORDS)
+    is_groq_model = GROQ_API_KEY and (any(kw in model_lower for kw in GROQ_MODEL_KEYWORDS) or '/' not in model_lower)
+
     if 'gpt' in model_lower:
         # OpenAI
         api_url = 'https://api.openai.com/v1'
@@ -351,19 +375,19 @@ def _chat_request_openai_compatible(
             'Content-Type': 'application/json',
             'Authorization': f'Bearer {OPENAI_API_KEY}'
         }
-    elif GROQ_API_KEY and ('versatile' in model_lower or 'instant' in model_lower or 'llama' in model_lower):
-        # Groq
-        api_url = 'https://api.groq.com/openai/v1'
-        request_headers = {
-            'Content-Type': 'application/json',
-            'Authorization': f'Bearer {GROQ_API_KEY}'
-        }
-    elif TOGETHER_API_KEY and 'meta-llama' in model_lower:
-        # Together AI
+    elif is_together_model:
+        # Together AI — Mixtral, Qwen, DeepSeek, Meta-Llama 전체 경로 등
         api_url = 'https://api.together.xyz/v1'
         request_headers = {
             'Content-Type': 'application/json',
             'Authorization': f'Bearer {TOGETHER_API_KEY}'
+        }
+    elif is_groq_model:
+        # Groq — 짧은 모델명 형식 (llama-3.3-70b-versatile 등)
+        api_url = 'https://api.groq.com/openai/v1'
+        request_headers = {
+            'Content-Type': 'application/json',
+            'Authorization': f'Bearer {GROQ_API_KEY}'
         }
     else:
         # 기본값: 현재 설정된 API 사용
