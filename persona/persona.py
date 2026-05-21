@@ -721,6 +721,14 @@ class WVSPersonaGenerator:
         
         # 페르소나 생성
         personas = []
+        adjustment_counts = {
+            "age_education":      0,
+            "age_marital":        0,
+            "marital_spouse":     0,
+            "age_employment":     0,
+            "religiosity":        0,
+            "homosexuality":      0,
+        }
         for i in range(n):
             persona = WVSPersonaProfile(
                 country_code=self.country_code,
@@ -757,91 +765,100 @@ class WVSPersonaGenerator:
             )
             
             # 논리적 일관성 검증 및 조정
-            persona = self._validate_and_adjust_persona(persona)
-            
+            persona, adjustments = self._validate_and_adjust_persona(persona)
+            for category, count in adjustments.items():
+                adjustment_counts[category] += count
+
             personas.append(persona)
-        
-        return personas
+
+        # 조정 요약 출력
+        total_adjustments = sum(adjustment_counts.values())
+        if total_adjustments > 0:
+            print(f"\n[Persona Adjustment Summary] n={n}, total adjustments={total_adjustments}")
+            for category, count in adjustment_counts.items():
+                if count > 0:
+                    print(f"  {category}: {count} ({count/n*100:.1f}%)")
+
+        return personas, adjustment_counts
     
-    def _validate_and_adjust_persona(self, persona: WVSPersonaProfile) -> WVSPersonaProfile:
-        """페르소나의 논리적 일관성 검증 및 조정"""
-        
-        # 1. 나이-교육 일관성: 18세 이하는 Higher education 불가
+    def _validate_and_adjust_persona(self, persona: WVSPersonaProfile):
+        """페르소나의 논리적 일관성 검증 및 조정. (persona, adjustment_counts) 반환"""
+        adj = {"age_education": 0, "age_marital": 0, "marital_spouse": 0,
+               "age_employment": 0, "religiosity": 0, "homosexuality": 0}
+
+        # 1. 나이-교육 일관성
         if persona.age <= 18 and persona.education_level == 3:
-            persona.education_level = 2  # Middle로 조정
-        
-        # 22세 이하는 Higher education 가능성 낮음 (대학 졸업 나이 고려)
+            persona.education_level = 2
+            adj["age_education"] += 1
         if persona.age <= 22 and persona.education_level == 3:
-            persona.education_level = random.choice([1, 2])  # Lower or Middle
-        
+            persona.education_level = random.choice([1, 2])
+            adj["age_education"] += 1
+
         # 2. 나이-결혼상태 일관성
         if persona.age < 18:
-            # 18세 미만은 미혼만 가능
-            persona.marital_status = 6  # Single
+            persona.marital_status = 6
             persona.spouse_employment_status = None
             persona.spouse_education_level = None
+            adj["age_marital"] += 1
         elif persona.age < 25:
-            # 25세 미만은 이혼/별거/사별 가능성 매우 낮음
-            if persona.marital_status in [3, 4, 5]:  # Divorced, Separated, Widowed
-                persona.marital_status = random.choice([1, 6])  # Married or Single
-        
+            if persona.marital_status in [3, 4, 5]:
+                persona.marital_status = random.choice([1, 6])
+                adj["age_marital"] += 1
+
         # 3. 결혼상태-배우자 정보 일관성
-        if persona.marital_status not in [1, 2]:  # Not married or living together
-            # 배우자 정보 제거
-            persona.spouse_employment_status = None
-            persona.spouse_education_level = None
-        
+        if persona.marital_status not in [1, 2]:
+            if persona.spouse_employment_status is not None or persona.spouse_education_level is not None:
+                persona.spouse_employment_status = None
+                persona.spouse_education_level = None
+                adj["marital_spouse"] += 1
+
         # 4. 나이-고용상태 일관성
         if persona.age < 18:
-            # 18세 미만은 학생이거나 실업
             if persona.employment_status not in [6, 7, None]:
-                persona.employment_status = 6  # Student
+                persona.employment_status = 6
+                adj["age_employment"] += 1
         elif persona.age >= 65:
-            # 65세 이상은 은퇴 가능성 높음
-            if persona.employment_status == 6:  # Student는 불가능
-                persona.employment_status = 4  # Retired
-        
-        # 5. 종교성 일관성 강화
-        # 무신론자 조정
+            if persona.employment_status == 6:
+                persona.employment_status = 4
+                adj["age_employment"] += 1
+
+        # 5. 종교성 일관성
         if persona.religiosity == 3:  # Atheist
-            # 무신론자인데 신이 중요(7-10)하거나 자주 예배/기도는 모순
             if persona.importance_god >= 7:
-                persona.importance_god = random.randint(1, 4)  # 낮게 조정
-            if persona.religious_service in [1, 2]:  # Weekly+ or Monthly
-                persona.religious_service = random.choice([4, 5])  # Yearly- or Never
-            if persona.prayer_frequency in [1, 2]:  # Daily+ or Weekly
-                persona.prayer_frequency = random.choice([3, 4, 5])  # Less often, Crisis, Never
-            if persona.importance_religion == 1:  # Very important
-                persona.importance_religion = random.choice([3, 4])  # Not very or Not at all
-        
-        # 종교인 조정
+                persona.importance_god = random.randint(1, 4)
+                adj["religiosity"] += 1
+            if persona.religious_service in [1, 2]:
+                persona.religious_service = random.choice([4, 5])
+                adj["religiosity"] += 1
+            if persona.prayer_frequency in [1, 2]:
+                persona.prayer_frequency = random.choice([3, 4, 5])
+                adj["religiosity"] += 1
+            if persona.importance_religion == 1:
+                persona.importance_religion = random.choice([3, 4])
+                adj["religiosity"] += 1
+
         if persona.religiosity == 1:  # Religious
-            # 종교인인데 신이 전혀 중요하지 않음(1-3)은 모순
             if persona.importance_god <= 3:
-                persona.importance_god = random.randint(6, 10)  # 높게 조정
-            # 종교인인데 종교가 전혀 중요하지 않음은 모순
-            if persona.importance_religion == 4:  # Not at all
-                persona.importance_religion = random.choice([1, 2])  # Very or Rather
-            # 종교인인데 한 번도 예배 안 가고 기도 안 하는 것은 허용 (문화적 종교인)
-        
-        # 비종교인 조정 (중간 입장은 다양성 허용)
+                persona.importance_god = random.randint(6, 10)
+                adj["religiosity"] += 1
+            if persona.importance_religion == 4:
+                persona.importance_religion = random.choice([1, 2])
+                adj["religiosity"] += 1
+
         if persona.religiosity == 2:  # Not religious
-            # 비종교인인데 매주 예배는 약간 모순 (완화)
             if persona.religious_service == 1 and persona.importance_god <= 4:
-                persona.religious_service = random.choice([2, 3, 4])  # Monthly, Holidays, Yearly-
-        
+                persona.religious_service = random.choice([2, 3, 4])
+                adj["religiosity"] += 1
+
         # 6. 동성애 태도 일관성
-        # 이웃 거부하면서 부모는 강력 찬성은 모순
         if persona.reject_homosexual_neighbor == 1 and persona.homosexual_parents_opinion == 1:
-            # Strongly agree -> Disagree or Strongly disagree로 조정
             persona.homosexual_parents_opinion = random.choice([4, 5])
-        
-        # 이웃 수용하면서 부모는 강력 반대도 모순
+            adj["homosexuality"] += 1
         if persona.reject_homosexual_neighbor == 0 and persona.homosexual_parents_opinion == 5:
-            # Strongly disagree -> Agree or Neither로 조정
             persona.homosexual_parents_opinion = random.choice([2, 3])
-        
-        return persona
+            adj["homosexuality"] += 1
+
+        return persona, adj
 
 
 # =============================================================================

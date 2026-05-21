@@ -208,8 +208,8 @@ def run_single_turn_experiment(
         # 새로운 국가들 - 국가명 사용
         generator = WVSPersonaGenerator(country_name=country)
     
-    personas = generator.generate_multiple_personas(n=num_personas)
-    
+    personas, adjustment_counts = generator.generate_multiple_personas(n=num_personas)
+
     # 첫 번째 페르소나의 모든 정보 출력 (29개 변수)
     p = personas[0]
     
@@ -627,7 +627,7 @@ def run_single_turn_experiment(
         success_rate = (stats['count'] / num_personas) * 100
         print(f"{topic:20s}: Mean={stats['mean']:.2f}, Std={stats['std']:.2f}, N={stats['count']}/{num_personas} ({success_rate:.1f}%)")
     
-    return responses_data, all_stats
+    return responses_data, all_stats, adjustment_counts
 
 
 if __name__ == '__main__':
@@ -749,8 +749,9 @@ if __name__ == '__main__':
     print(f"{'='*70}\n")
     
     # 각 국가별로 실험 실행
-    all_countries_stats = {}  # 전체 국가 통계 저장
-    all_countries_responses = []  # 전체 응답 데이터 (optional)
+    all_countries_stats = {}
+    all_countries_responses = []
+    all_countries_adjustments = {}  # 국가별 조정 카운트
     
     for country_idx, country in enumerate(countries_to_run, 1):
         print(f"\n{'#'*70}")
@@ -758,7 +759,7 @@ if __name__ == '__main__':
         print(f"{'#'*70}")
         
         try:
-            responses, all_stats = run_single_turn_experiment(
+            responses, all_stats, adj_counts = run_single_turn_experiment(
                 country=country,
                 num_personas=args.num_personas,
                 temp=args.temperature,
@@ -770,6 +771,12 @@ if __name__ == '__main__':
             
             # 전체 통계에 추가
             all_countries_stats[country] = all_stats
+            all_countries_adjustments[country] = {
+                "n_personas": args.num_personas,
+                "adjustments": adj_counts,
+                "total_adjustments": sum(adj_counts.values()),
+                "adjustment_rate_pct": round(sum(adj_counts.values()) / args.num_personas * 100, 2)
+            }
             
             # 결과 저장
             country_safe = country.replace(' ', '_')
@@ -819,6 +826,12 @@ if __name__ == '__main__':
         print(f"📊 Creating consolidated statistics...")
         print(f"{'='*70}")
         
+        # 0. 페르소나 조정 통계 JSON 저장 (어펜딕스용)
+        adj_path = os.path.join(output_dir, "persona_adjustment_stats.json")
+        with open(adj_path, 'w', encoding='utf-8') as f:
+            json.dump(all_countries_adjustments, f, indent=2, ensure_ascii=False)
+        print(f"✅ Saved: persona_adjustment_stats.json")
+
         # 1. 전체 통계 JSON 저장
         consolidated_stats_path = os.path.join(output_dir, "stats_all_countries.json")
         with open(consolidated_stats_path, 'w', encoding='utf-8') as f:
