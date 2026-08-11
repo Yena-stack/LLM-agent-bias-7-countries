@@ -9,6 +9,8 @@ env/
 ENV/
 visualitzation/
 results/
+fig*.png
+
 
 # 실험 결과 데이터
 # wvs_results/
